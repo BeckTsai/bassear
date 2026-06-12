@@ -58,6 +58,15 @@ header h1 {
   align-items: center;
 }
 
+input[type='number'] {
+  font: inherit;
+  padding: 6px 10px;
+  border: 1px solid #ccc8bf;
+  border-radius: 6px;
+  background: #fff;
+  width: 90px;
+}
+
 select,
 button {
   font: inherit;

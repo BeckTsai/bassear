@@ -1,7 +1,11 @@
 import { useEffect, useRef } from 'react'
 import type * as VexType from 'vexflow'
 import type { PatternNote } from '../core/patterns'
-import type { FretPosition, Tuning } from '../core/fretboard'
+import {
+  openStringAlternative,
+  type FretPosition,
+  type Tuning,
+} from '../core/fretboard'
 import { toVexKey } from './vexKeys'
 
 type VexModule = typeof VexType
@@ -165,13 +169,14 @@ function renderSegment(
       })
     const tabNotes: InstanceType<VexModule['TabNote'] | VexModule['GhostNote']>[] =
       measure.positions.map((position, i) => {
+        // 空弦音同步顯示低一條弦的同音替代位置
+        const alternative = openStringAlternative(position, tuning)
+        const tabPositions = [position, ...(alternative ? [alternative] : [])]
         const tabNote = new VF.TabNote({
-          positions: [
-            {
-              str: tuning.openMidis.length - position.string,
-              fret: position.fret,
-            },
-          ],
+          positions: tabPositions.map((pos) => ({
+            str: tuning.openMidis.length - pos.string,
+            fret: pos.fret,
+          })),
           duration: 'q',
         })
         if (measure.notes[i]?.isApproach) tabNote.setStyle({ fillStyle: '#888' })

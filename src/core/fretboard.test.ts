@@ -1,5 +1,10 @@
 import { describe, expect, test } from 'vitest'
-import { TUNING_4, TUNING_5, solveFingering } from './fretboard'
+import {
+  TUNING_4,
+  TUNING_5,
+  openStringAlternative,
+  solveFingering,
+} from './fretboard'
 
 describe('調弦定義', () => {
   test('5 弦 BEADG：B0 E1 A1 D2 G2', () => {
@@ -8,6 +13,31 @@ describe('調弦定義', () => {
 
   test('4 弦 EADG', () => {
     expect(TUNING_4.openMidis).toEqual([28, 33, 38, 43])
+  })
+})
+
+describe('openStringAlternative（空弦音的同音替代位置）', () => {
+  test('G 弦空弦 → D 弦第 5 格（同為 G2）', () => {
+    expect(openStringAlternative({ string: 4, fret: 0 }, TUNING_5)).toEqual({
+      string: 3,
+      fret: 5,
+    })
+  })
+
+  test('E 弦空弦 → B 弦第 5 格', () => {
+    expect(openStringAlternative({ string: 1, fret: 0 }, TUNING_5)).toEqual({
+      string: 0,
+      fret: 5,
+    })
+  })
+
+  test('最低弦空弦沒有替代位置 → null', () => {
+    expect(openStringAlternative({ string: 0, fret: 0 }, TUNING_5)).toBeNull()
+    expect(openStringAlternative({ string: 0, fret: 0 }, TUNING_4)).toBeNull()
+  })
+
+  test('按弦音（非空弦）不產生替代 → null', () => {
+    expect(openStringAlternative({ string: 4, fret: 3 }, TUNING_5)).toBeNull()
   })
 })
 

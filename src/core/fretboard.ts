@@ -24,6 +24,21 @@ export interface FretPosition {
   fret: number
 }
 
+/**
+ * 空弦音的同音替代位置（低一條弦的等音格）。
+ * 非空弦或已是最低弦時回傳 null。譜面同步顯示用。
+ */
+export function openStringAlternative(
+  position: FretPosition,
+  tuning: Tuning,
+): FretPosition | null {
+  if (position.fret !== 0 || position.string === 0) return null
+  const fret =
+    tuning.openMidis[position.string] - tuning.openMidis[position.string - 1]
+  if (fret > MAX_FRET) return null
+  return { string: position.string - 1, fret }
+}
+
 function candidatesFor(
   midi: number,
   tuning: Tuning,

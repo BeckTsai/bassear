@@ -1,12 +1,16 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
+  INSTRUMENT_OPTIONS,
   ensureAudioStarted,
   isMetronomeRunning,
   playSegments,
+  setA4 as setEngineA4,
   setBpm as setEngineBpm,
+  setInstrument as setEngineInstrument,
   startMetronome,
   stopMetronome,
   stopPlayback,
+  type InstrumentId,
 } from '../../audio/engine'
 import { padVoicing } from '../../audio/voicing'
 import { QUALITIES, QUALITY_IDS, type QualityId } from '../../core/qualities'
@@ -60,6 +64,8 @@ export function M1Practice() {
   const [retrograde, setRetrograde] = useState(true)
   const importInputRef = useRef<HTMLInputElement>(null)
   const [bpm, setBpm] = useState(80)
+  const [instrument, setInstrument] = useState<InstrumentId>('piano')
+  const [a4, setA4] = useState(440)
   const [padEnabled, setPadEnabled] = useState(true)
   const [metronomeOn, setMetronomeOn] = useState(false)
   const [playing, setPlaying] = useState(false)
@@ -127,6 +133,14 @@ export function M1Practice() {
   useEffect(() => {
     setEngineBpm(bpm)
   }, [bpm])
+
+  useEffect(() => {
+    setEngineInstrument(instrument)
+  }, [instrument])
+
+  useEffect(() => {
+    setEngineA4(a4)
+  }, [a4])
 
   // 切換練習內容時停止播放，避免高亮殘留
   useEffect(() => {
@@ -345,6 +359,35 @@ export function M1Practice() {
             onChange={(e) => setBpm(Number(e.target.value))}
           />
         </label>
+        <label>
+          音色
+          <select
+            value={instrument}
+            onChange={(e) => setInstrument(e.target.value as InstrumentId)}
+          >
+            {INSTRUMENT_OPTIONS.map((option) => (
+              <option key={option.id} value={option.id}>
+                {option.label}
+              </option>
+            ))}
+          </select>
+        </label>
+
+        <label>
+          A4 頻率（Hz）
+          <input
+            type="number"
+            min={415}
+            max={466}
+            step={1}
+            value={a4}
+            onChange={(e) => {
+              const value = Number(e.target.value)
+              if (Number.isFinite(value)) setA4(value)
+            }}
+          />
+        </label>
+
         <button onClick={() => void handleToggleMetronome()}>
           {metronomeOn ? '⏹ 停止節拍器' : '🥁 節拍器'}
         </button>
