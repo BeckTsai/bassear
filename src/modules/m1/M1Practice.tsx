@@ -8,6 +8,7 @@ import {
   stopMetronome,
   stopPlayback,
 } from '../../audio/engine'
+import { padVoicing } from '../../audio/voicing'
 import { QUALITIES, QUALITY_IDS, type QualityId } from '../../core/qualities'
 import type { Progression } from '../../core/generator'
 import { generateSolvedSegments } from '../../core/solve'
@@ -98,9 +99,7 @@ export function M1Practice() {
           )
         : segment.notes,
       noteMidis: segment.notes.map((note) => note.midi),
-      chordMidis: QUALITIES[quality].intervals.map(
-        (interval) => segment.rootMidi + interval,
-      ),
+      chordMidis: padVoicing(segment.rootMidi, QUALITIES[quality].intervals),
     }))
     return { solved: display, unsolvable: result.unsolvable }
   }, [quality, rootPc, patternId, progression, window, tuning, practicalSpelling, retrograde])
