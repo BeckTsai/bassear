@@ -1,8 +1,7 @@
 import { circleOfFifths } from './circleOfFifths'
 import { mod12 } from './pitch'
-import { QUALITIES, type QualityId } from './qualities'
+import { chordLabel, type QualityId } from './qualities'
 import { realizePattern, type PatternNote } from './patterns'
-import { ROOT_SPELLINGS, formatNoteName } from './spelling'
 
 /** 把位窗：起始格＋涵蓋格數（PLAN.md §3.2，預設 4 格範圍） */
 export interface PositionWindow {
@@ -22,6 +21,8 @@ export interface Exercise {
   patternId: string
   progression: Progression
   positionWindow: PositionWindow
+  /** 往返句（交替排列含後半句反向，附錄規格） */
+  retrograde?: boolean
   keyContext?: string
 }
 
@@ -52,7 +53,7 @@ export function generateSegments(exercise: Exercise): ExerciseSegment[] {
         )
   return roots.map((rootPc) => ({
     rootPc,
-    label: `${formatNoteName(ROOT_SPELLINGS[mod12(rootPc)])}${QUALITIES[exercise.quality].label}`,
+    label: chordLabel(mod12(rootPc), exercise.quality),
     notes: realizePattern(
       exercise.patternId,
       exercise.quality,

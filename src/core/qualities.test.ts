@@ -1,6 +1,11 @@
 import { describe, expect, test } from 'vitest'
 import { formatNoteName } from './spelling'
-import { QUALITIES, QUALITY_IDS, spelledChordTones } from './qualities'
+import {
+  QUALITIES,
+  QUALITY_IDS,
+  chordLabel,
+  spelledChordTones,
+} from './qualities'
 
 describe('QUALITIES（PLAN.md §3.2 的 9 種屬性半音結構）', () => {
   test('共 9 種屬性', () => {
@@ -62,6 +67,12 @@ describe('spelledChordTones（拼法整合）', () => {
     const tones = spelledChordTones(0, 'm7')
     expect(tones.map((tone) => tone.degree)).toEqual([1, 3, 5, 7])
     expect(tones.map((tone) => tone.pc)).toEqual([0, 3, 7, 10])
+  })
+
+  test('chordLabel：根音慣用拼法＋屬性標籤', () => {
+    expect(chordLabel(10, 'm7b5')).toBe('B♭m7♭5')
+    expect(chordLabel(6, 'maj7')).toBe('F♯Maj7')
+    expect(chordLabel(12, 'dim7')).toBe('Cdim7')
   })
 
   test('9 屬性 × 12 根音全部可拼寫（不丟例外）', () => {

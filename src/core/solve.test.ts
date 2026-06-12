@@ -57,6 +57,34 @@ describe('generateSolvedSegments（八度搜尋：低把位涵蓋全 12 根音�
     }
   })
 
+  test('交替排列開啟往返句 → 7 音回文（含後半句反向）', () => {
+    const { solved } = generateSolvedSegments(
+      {
+        ...cycleExercise,
+        patternId: 'alt-R537',
+        progression: 'single',
+        retrograde: true,
+      },
+      TUNING_5,
+    )
+    const midis = solved[0].notes.map((n) => n.midi)
+    expect(midis).toHaveLength(7)
+    expect(midis).toEqual([...midis].reverse())
+    expect(solved[0].positions).toHaveLength(7)
+  })
+
+  test('往返句只套用在交替排列（相鄰排列不受影響）', () => {
+    const { solved } = generateSolvedSegments(
+      {
+        ...cycleExercise,
+        progression: 'single',
+        retrograde: true,
+      },
+      TUNING_5,
+    )
+    expect(solved[0].notes).toHaveLength(4)
+  })
+
   test('真的無解的組合列入 unsolvable（雙八度塞進 4 格窗）', () => {
     const { solved, unsolvable } = generateSolvedSegments(
       {

@@ -1,6 +1,7 @@
 import { mod12 } from './pitch'
 import {
   ROOT_SPELLINGS,
+  formatNoteName,
   noteNamePc,
   spellChordTone,
   type Degree,
@@ -52,6 +53,11 @@ export const QUALITY_IDS: readonly QualityId[] = [
   'dim7',
   'augMaj7',
 ]
+
+/** 顯示用和弦名：根音慣用拼法＋屬性標籤，如 "B♭m7♭5" */
+export function chordLabel(rootPc: number, qualityId: QualityId): string {
+  return `${formatNoteName(ROOT_SPELLINGS[mod12(rootPc)])}${QUALITIES[qualityId].label}`
+}
 
 export interface SpelledChordTone {
   degree: Degree

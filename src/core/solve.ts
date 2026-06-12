@@ -1,10 +1,8 @@
 import { solveFingering, type FretPosition, type Tuning } from './fretboard'
 import { circleOfFifths } from './circleOfFifths'
 import { lowestRootMidi, type Exercise, type ExerciseSegment } from './generator'
-import { mod12 } from './pitch'
-import { QUALITIES } from './qualities'
-import { realizePattern } from './patterns'
-import { ROOT_SPELLINGS, formatNoteName } from './spelling'
+import { chordLabel } from './qualities'
+import { appendRetrograde, getPattern, realizePattern } from './patterns'
 
 export interface SolvedSegment extends ExerciseSegment {
   /** 選定的框架根音 MIDI（和弦 pad 取音用） */
@@ -41,7 +39,7 @@ export function generateSolvedSegments(
   const unsolvable: string[] = []
 
   for (const rootPc of roots) {
-    const label = `${formatNoteName(ROOT_SPELLINGS[mod12(rootPc)])}${QUALITIES[exercise.quality].label}`
+    const label = chordLabel(rootPc, exercise.quality)
     const segment = solveSegment(exercise, tuning, rootPc, label)
     if (segment) solved.push(segment)
     else unsolvable.push(label)
@@ -55,14 +53,18 @@ function solveSegment(
   rootPc: number,
   label: string,
 ): SolvedSegment | null {
+  const applyRetrograde =
+    (exercise.retrograde ?? false) &&
+    getPattern(exercise.patternId).kind === 'alternating'
   for (const offset of OCTAVE_OFFSETS) {
     const rootMidi = lowestRootMidi(rootPc) + offset
-    const notes = realizePattern(
+    const realized = realizePattern(
       exercise.patternId,
       exercise.quality,
       rootPc,
       rootMidi,
     )
+    const notes = applyRetrograde ? appendRetrograde(realized) : realized
     const positions = solveFingering(
       notes.map((note) => note.midi),
       tuning,
