@@ -15,10 +15,11 @@ function midis(patternId: string, qualityId = 'maj7' as const, rootPc = 0) {
 }
 
 describe('PATTERNS 清單（附錄規格）', () => {
-  test('共 20 條：相鄰 8 ＋ 交替 10 ＋ 雙八度 ＋ 半音趨近', () => {
-    expect(PATTERNS).toHaveLength(20)
+  test('共 22 條：相鄰 8 ＋ 交替 10 ＋ 轉位連續 2 ＋ 雙八度 ＋ 半音趨近', () => {
+    expect(PATTERNS).toHaveLength(22)
     expect(PATTERNS.filter((p) => p.kind === 'adjacent')).toHaveLength(8)
     expect(PATTERNS.filter((p) => p.kind === 'alternating')).toHaveLength(10)
+    expect(PATTERNS.filter((p) => p.kind === 'inversions')).toHaveLength(2)
     expect(PATTERNS.filter((p) => p.kind === 'twoOctave')).toHaveLength(1)
     expect(PATTERNS.filter((p) => p.kind === 'approach')).toHaveLength(1)
   })
@@ -83,6 +84,39 @@ describe('交替排列（單八度框架實現）', () => {
     const forward = realizePattern('alt-R537', 'maj7', 0, C2)
     const phrase = appendRetrograde(forward)
     expect(phrase.map((n) => n.midi)).toEqual([36, 43, 40, 47, 40, 43, 36])
+  })
+})
+
+describe('轉位連續句（原位→各轉位串接，書 pp.4–16 型）', () => {
+  test('Cmaj7 轉位上行：R357｜357R｜573R｜73R5 共 16 音爬升', () => {
+    expect(midis('inv-asc')).toEqual([
+      36, 40, 43, 47,
+      40, 43, 47, 48,
+      43, 47, 48, 52,
+      47, 48, 52, 55,
+    ])
+  })
+
+  test('Cmaj7 轉位下行：753R｜53R7｜3R75｜R753 共 16 音下行', () => {
+    expect(midis('inv-desc')).toEqual([
+      47, 43, 40, 36,
+      43, 40, 36, 35,
+      40, 36, 35, 31,
+      36, 35, 31, 28,
+    ])
+  })
+
+  test('轉位上行的 degree 順序跟著槽位輪轉', () => {
+    const degrees = realizePattern('inv-asc', 'maj7', 0, C2).map(
+      (n) => n.degree,
+    )
+    expect(degrees.slice(0, 8)).toEqual([1, 3, 5, 7, 3, 5, 7, 1])
+  })
+
+  test('Cm6 轉位上行可實現（第四槽為 6 度）', () => {
+    const notes = realizePattern('inv-asc', 'm6', 0, C2)
+    expect(notes).toHaveLength(16)
+    expect(notes[3].degree).toBe(6)
   })
 })
 

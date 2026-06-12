@@ -2,7 +2,12 @@ import { mod12 } from './pitch'
 import { QUALITIES, spelledChordTones, type QualityId } from './qualities'
 import { noteNamePc, type Degree, type Letter, type NoteName } from './spelling'
 
-export type PatternKind = 'adjacent' | 'alternating' | 'twoOctave' | 'approach'
+export type PatternKind =
+  | 'adjacent'
+  | 'alternating'
+  | 'inversions'
+  | 'twoOctave'
+  | 'approach'
 
 /**
  * 排列以「槽位」定義：0=R、1=3rd、2=5th、3=第四音（7th，m6 為 6th）。
@@ -75,6 +80,18 @@ export const PATTERNS: readonly PatternDef[] = [
       slotOrder,
     }),
   ),
+  {
+    id: 'inv-asc',
+    label: '轉位上行（R→3→5→7）',
+    kind: 'inversions',
+    direction: 'asc',
+  },
+  {
+    id: 'inv-desc',
+    label: '轉位下行（7→5→3→R）',
+    kind: 'inversions',
+    direction: 'desc',
+  },
   { id: 'two-octave', label: '雙八度跑句', kind: 'twoOctave' },
   { id: 'approach', label: '半音趨近', kind: 'approach' },
 ]
@@ -151,18 +168,14 @@ export function realizePattern(
   }))
 
   switch (pattern.kind) {
-    case 'adjacent': {
-      const step = pattern.direction === 'asc' ? 1 : -1
-      const notes: PatternNote[] = [frame[pattern.startSlot!]]
-      for (let k = 1; k < 4; k++) {
-        const slot = (((pattern.startSlot! + step * k) % 4) + 4) % 4
-        const prev = notes[k - 1].midi
-        let midi = frame[slot].midi
-        if (step === 1) while (midi <= prev) midi += 12
-        else while (midi >= prev) midi -= 12
-        notes.push({ ...frame[slot], midi })
-      }
-      return notes
+    case 'adjacent':
+      return adjacentCell(frame, pattern.startSlot!, pattern.direction!)
+    case 'inversions': {
+      // 原位→各轉位串接：上行依 R/3/5/7 起點爬升，下行依 7/5/3/R 下降
+      const order = pattern.direction === 'asc' ? [0, 1, 2, 3] : [3, 2, 1, 0]
+      return order.flatMap((slot) =>
+        adjacentCell(frame, slot, pattern.direction!),
+      )
     }
     case 'alternating':
       return pattern.slotOrder!.map((slot) => ({ ...frame[slot] }))
@@ -183,6 +196,25 @@ export function realizePattern(
         { ...note },
       ])
   }
+}
+
+/** 相鄰排列 cell：自起始槽位起，下一音為上/下最近的和弦音 */
+function adjacentCell(
+  frame: PatternNote[],
+  startSlot: number,
+  direction: 'asc' | 'desc',
+): PatternNote[] {
+  const step = direction === 'asc' ? 1 : -1
+  const notes: PatternNote[] = [{ ...frame[startSlot] }]
+  for (let k = 1; k < 4; k++) {
+    const slot = (((startSlot + step * k) % 4) + 4) % 4
+    const prev = notes[k - 1].midi
+    let midi = frame[slot].midi
+    if (step === 1) while (midi <= prev) midi += 12
+    else while (midi >= prev) midi -= 12
+    notes.push({ ...frame[slot], midi })
+  }
+  return notes
 }
 
 /** 往返句：正向後接逆行（回文，結尾回到起音） */

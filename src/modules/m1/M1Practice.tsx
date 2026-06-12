@@ -43,6 +43,7 @@ const FULL_BOARD = -1
 const PATTERN_GROUPS = [
   { label: '相鄰排列', kind: 'adjacent' },
   { label: '交替排列', kind: 'alternating' },
+  { label: '轉位連續', kind: 'inversions' },
   { label: '其他', kind: 'twoOctave' },
 ] as const
 
@@ -256,7 +257,7 @@ export function M1Practice() {
             value={patternId}
             onChange={(e) => setPatternId(e.target.value)}
           >
-            <option value={ALL_PATTERNS}>全部排列（20 條）</option>
+            <option value={ALL_PATTERNS}>全部排列（{PATTERNS.length} 條）</option>
             {PATTERN_GROUPS.map((group) => (
               <optgroup key={group.kind} label={group.label}>
                 {PATTERNS.filter((p) =>

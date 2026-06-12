@@ -105,7 +105,7 @@ describe('generateSolvedSegments（八度搜尋：低把位涵蓋全 12 根音�
   })
 })
 
-describe('generateAllPatternsSolved（單一和弦 × 全部 20 條排列）', () => {
+describe('generateAllPatternsSolved（單一和弦 × 全部 22 條排列）', () => {
   const base = {
     id: 'all-test',
     module: 'M1' as const,
@@ -115,12 +115,15 @@ describe('generateAllPatternsSolved（單一和弦 × 全部 20 條排列）', (
     positionWindow: FULL_FRETBOARD,
   }
 
-  test('全指板窗下 20 條排列全部可解，標籤含和弦名與排列名', () => {
+  test('全指板窗下 22 條排列全部可解，標籤含和弦名與排列名', () => {
     const { solved, unsolvable } = generateAllPatternsSolved(base, TUNING_5)
     expect(unsolvable).toEqual([])
-    expect(solved).toHaveLength(20)
+    expect(solved).toHaveLength(22)
     expect(solved[0].label).toBe('CMaj7 · R357')
     expect(solved.map((s) => s.label)).toContain('CMaj7 · 雙八度跑句')
+    expect(solved.map((s) => s.label)).toContain(
+      'CMaj7 · 轉位上行（R→3→5→7）',
+    )
   })
 
   test('retrograde 只影響交替排列（7 音），相鄰仍 4 音', () => {
