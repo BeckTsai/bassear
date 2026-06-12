@@ -101,6 +101,13 @@ button:disabled {
   background: #fff;
   border: 2px solid transparent;
   border-radius: 8px;
+  max-width: 100%;
+}
+
+.score-segment svg {
+  width: 100%;
+  height: auto;
+  display: block;
 }
 
 .score-segment.active {
