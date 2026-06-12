@@ -41,7 +41,12 @@ const STAVE_Y = 28
 const TAB_Y = 122
 const TOTAL_HEIGHT = 256
 const NOTE_WIDTH = 44
-const HEAD_WIDTH = 90
+/** 首小節額外寬度（低音譜號＋4/4 拍號） */
+const HEAD_WIDTH = 110
+/** 非首小節的左側留白 */
+const MEASURE_PAD = 24
+/** 書中慣例：4/4 拍，每小節 4 個四分音符 chord tone */
+const MEASURE_BEATS = 4
 
 // VexFlow 動態載入（首屏不打包，與主 bundle 分離）
 let vexPromise: Promise<VexModule> | null = null
@@ -88,70 +93,127 @@ function SegmentScore({
   )
 }
 
+interface Measure {
+  notes: PatternNote[]
+  positions: FretPosition[]
+}
+
+/** 依書中慣例切成每小節 4 拍 */
+function splitMeasures(segment: ScoreSegment): Measure[] {
+  return Array.from(
+    { length: Math.ceil(segment.notes.length / MEASURE_BEATS) },
+    (_, i) => ({
+      notes: segment.notes.slice(i * MEASURE_BEATS, (i + 1) * MEASURE_BEATS),
+      positions: segment.positions.slice(
+        i * MEASURE_BEATS,
+        (i + 1) * MEASURE_BEATS,
+      ),
+    }),
+  )
+}
+
 function renderSegment(
   VF: VexModule,
   container: HTMLDivElement,
   segment: ScoreSegment,
   tuning: Tuning,
 ) {
-  const staveWidth = HEAD_WIDTH + segment.notes.length * NOTE_WIDTH
-  const totalWidth = staveWidth + MARGIN_X * 2
+  const measures = splitMeasures(segment)
+  const widths = measures.map(
+    (_, i) => (i === 0 ? HEAD_WIDTH : MEASURE_PAD) + MEASURE_BEATS * NOTE_WIDTH,
+  )
+  const totalWidth = widths.reduce((sum, w) => sum + w, MARGIN_X * 2)
+
   const renderer = new VF.Renderer(container, VF.Renderer.Backends.SVG)
   renderer.resize(totalWidth, TOTAL_HEIGHT)
   const context = renderer.getContext()
 
-  const stave = new VF.Stave(MARGIN_X, STAVE_Y, staveWidth)
-  stave.addClef('bass')
-  stave.setText(segment.label, 3 /* top */, { shift_x: 8, justification: 1 })
-  stave.setContext(context).draw()
+  let x = MARGIN_X
+  for (const [index, measure] of measures.entries()) {
+    const width = widths[index]
+    const isFirst = index === 0
+    const isLast = index === measures.length - 1
 
-  const tabStave = new VF.TabStave(MARGIN_X, TAB_Y, staveWidth, {
-    num_lines: tuning.openMidis.length,
-  })
-  tabStave.addClef('tab')
-  tabStave.setContext(context).draw()
-
-  const staveNotes = segment.notes.map((note) => {
-    const staveNote = new VF.StaveNote({
-      clef: 'bass',
-      keys: [toVexKey(note.name, note.midi)],
-      duration: 'q',
+    const stave = new VF.Stave(x, STAVE_Y, width)
+    const tabStave = new VF.TabStave(x, TAB_Y, width, {
+      num_lines: tuning.openMidis.length,
     })
-    if (note.isApproach) staveNote.setStyle({ fillStyle: '#888' })
-    return staveNote
-  })
-  const voice = new VF.Voice({
-    num_beats: segment.notes.length,
-    beat_value: 4,
-  }).addTickables(staveNotes)
-  // 依小節慣例自動補升降記號（重複音不重畫）
-  VF.Accidental.applyAccidentals([voice], 'C')
+    if (isFirst) {
+      stave.addClef('bass').addTimeSignature('4/4')
+      stave.setText(segment.label, 3 /* top */, {
+        shift_x: 8,
+        justification: 1,
+      })
+      tabStave.addClef('tab')
+    }
+    if (isLast) {
+      stave.setEndBarType(VF.Barline.type.END)
+      tabStave.setEndBarType(VF.Barline.type.END)
+    }
+    stave.setContext(context).draw()
+    tabStave.setContext(context).draw()
 
-  const tabNotes = segment.positions.map((position, i) => {
-    const tabNote = new VF.TabNote({
-      positions: [
-        {
-          str: tuning.openMidis.length - position.string,
-          fret: position.fret,
-        },
-      ],
-      duration: 'q',
-    })
-    if (segment.notes[i]?.isApproach) tabNote.setStyle({ fillStyle: '#888' })
-    return tabNote
-  })
-  const tabVoice = new VF.Voice({
-    num_beats: segment.notes.length,
-    beat_value: 4,
-  }).addTickables(tabNotes)
+    const staveNotes: InstanceType<VexModule['StaveNote']>[] =
+      measure.notes.map((note) => {
+        const staveNote = new VF.StaveNote({
+          clef: 'bass',
+          keys: [toVexKey(note.name, note.midi)],
+          duration: 'q',
+        })
+        if (note.isApproach) staveNote.setStyle({ fillStyle: '#888' })
+        return staveNote
+      })
+    const tabNotes: InstanceType<VexModule['TabNote'] | VexModule['GhostNote']>[] =
+      measure.positions.map((position, i) => {
+        const tabNote = new VF.TabNote({
+          positions: [
+            {
+              str: tuning.openMidis.length - position.string,
+              fret: position.fret,
+            },
+          ],
+          duration: 'q',
+        })
+        if (measure.notes[i]?.isApproach) tabNote.setStyle({ fillStyle: '#888' })
+        return tabNote
+      })
+    // 不足 4 拍的小節（如雙八度第 3 小節）補休止符；TAB 用隱形音符佔位
+    while (staveNotes.length < MEASURE_BEATS) {
+      const rest = new VF.StaveNote({
+        clef: 'bass',
+        keys: ['d/3'],
+        duration: 'qr',
+      })
+      rest.setStyle({ fillStyle: '#aaa' })
+      staveNotes.push(rest)
+      tabNotes.push(new VF.GhostNote('q'))
+    }
 
-  new VF.Formatter()
-    .joinVoices([voice])
-    .joinVoices([tabVoice])
-    .format([voice, tabVoice], staveWidth - HEAD_WIDTH)
+    const voice = new VF.Voice({
+      num_beats: MEASURE_BEATS,
+      beat_value: 4,
+    }).addTickables(staveNotes)
+    // 升降記號依小節慣例（每小節重置，重複音不重畫）
+    VF.Accidental.applyAccidentals([voice], 'C')
 
-  voice.draw(context, stave)
-  tabVoice.draw(context, tabStave)
+    const tabVoice = new VF.Voice({
+      num_beats: MEASURE_BEATS,
+      beat_value: 4,
+    }).addTickables(tabNotes)
+
+    const noteAreaStart = Math.max(
+      stave.getNoteStartX() - x,
+      tabStave.getNoteStartX() - x,
+    )
+    new VF.Formatter()
+      .joinVoices([voice])
+      .joinVoices([tabVoice])
+      .format([voice, tabVoice], width - noteAreaStart - 12)
+
+    voice.draw(context, stave)
+    tabVoice.draw(context, tabStave)
+    x += width
+  }
 
   // viewBox 讓 SVG 可在小螢幕等比縮放（CSS 控制實際寬度）
   const svg = container.querySelector('svg')
