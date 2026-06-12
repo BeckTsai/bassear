@@ -23,102 +23,123 @@ export interface ScoreSegment {
 interface ScoreViewProps {
   segments: ScoreSegment[]
   tuning: Tuning
+  /** 播放中的段落索引（高亮） */
+  currentIndex?: number
+}
+
+/** 低音譜號五線譜＋TAB 雙行渲染，每段獨立一張 SVG */
+export function ScoreView({ segments, tuning, currentIndex }: ScoreViewProps) {
+  return (
+    <div className="score-list" aria-label="練習譜面">
+      {segments.map((segment, index) => (
+        <SegmentScore
+          key={`${segment.label}-${index}`}
+          segment={segment}
+          tuning={tuning}
+          active={index === currentIndex}
+        />
+      ))}
+    </div>
+  )
 }
 
 const MARGIN_X = 10
-const STAVE_Y_OFFSET = 24
-const TAB_Y_OFFSET = 118
-const ROW_HEIGHT = 264
+const STAVE_Y = 28
+const TAB_Y = 122
+const TOTAL_HEIGHT = 256
 const NOTE_WIDTH = 44
 const HEAD_WIDTH = 90
 
-/** 低音譜號五線譜＋TAB 雙行渲染（每段一列） */
-export function ScoreView({ segments, tuning }: ScoreViewProps) {
+function SegmentScore({
+  segment,
+  tuning,
+  active,
+}: {
+  segment: ScoreSegment
+  tuning: Tuning
+  active: boolean
+}) {
   const containerRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
     const container = containerRef.current
     if (!container) return
     container.innerHTML = ''
-    if (segments.length === 0) return
-
     try {
-      renderSegments(container, segments, tuning)
+      renderSegment(container, segment, tuning)
     } catch (error) {
       container.textContent = `譜面渲染失敗：${error instanceof Error ? error.message : String(error)}`
     }
-  }, [segments, tuning])
+  }, [segment, tuning])
 
-  return <div ref={containerRef} aria-label="練習譜面" />
+  return (
+    <div
+      ref={containerRef}
+      className={active ? 'score-segment active' : 'score-segment'}
+    />
+  )
 }
 
-function renderSegments(
+function renderSegment(
   container: HTMLDivElement,
-  segments: ScoreSegment[],
+  segment: ScoreSegment,
   tuning: Tuning,
 ) {
-  const maxNotes = Math.max(...segments.map((seg) => seg.notes.length))
-  const staveWidth = HEAD_WIDTH + maxNotes * NOTE_WIDTH
-  const width = staveWidth + MARGIN_X * 2
-
+  const staveWidth = HEAD_WIDTH + segment.notes.length * NOTE_WIDTH
   const renderer = new Renderer(container, Renderer.Backends.SVG)
-  renderer.resize(width, segments.length * ROW_HEIGHT + 10)
+  renderer.resize(staveWidth + MARGIN_X * 2, TOTAL_HEIGHT)
   const context = renderer.getContext()
 
-  segments.forEach((segment, index) => {
-    const y = index * ROW_HEIGHT
+  const stave = new Stave(MARGIN_X, STAVE_Y, staveWidth)
+  stave.addClef('bass')
+  stave.setText(segment.label, 3 /* top */, { shift_x: 8, justification: 1 })
+  stave.setContext(context).draw()
 
-    const stave = new Stave(MARGIN_X, y + STAVE_Y_OFFSET, staveWidth)
-    stave.addClef('bass')
-    stave.setText(segment.label, 3 /* top */, { shift_x: 8, justification: 1 })
-    stave.setContext(context).draw()
-
-    const tabStave = new TabStave(MARGIN_X, y + TAB_Y_OFFSET, staveWidth, {
-      num_lines: tuning.openMidis.length,
-    })
-    tabStave.addClef('tab')
-    tabStave.setContext(context).draw()
-
-    const staveNotes = segment.notes.map((note) => {
-      const staveNote = new StaveNote({
-        clef: 'bass',
-        keys: [toVexKey(note.name, note.midi)],
-        duration: 'q',
-      })
-      if (note.isApproach) staveNote.setStyle({ fillStyle: '#888' })
-      return staveNote
-    })
-    // 依小節慣例自動補升降記號（重複音不重畫）
-    const voice = new Voice({
-      num_beats: segment.notes.length,
-      beat_value: 4,
-    }).addTickables(staveNotes)
-    Accidental.applyAccidentals([voice], 'C')
-
-    const tabNotes = segment.positions.map((position, i) => {
-      const tabNote = new TabNote({
-        positions: [
-          {
-            str: tuning.openMidis.length - position.string,
-            fret: position.fret,
-          },
-        ],
-        duration: 'q',
-      })
-      if (segment.notes[i]?.isApproach) tabNote.setStyle({ fillStyle: '#888' })
-      return tabNote
-    })
-    const tabVoice = new Voice({
-      num_beats: segment.notes.length,
-      beat_value: 4,
-    }).addTickables(tabNotes)
-
-    new Formatter()
-      .joinVoices([voice])
-      .joinVoices([tabVoice])
-      .format([voice, tabVoice], staveWidth - HEAD_WIDTH)
-
-    voice.draw(context, stave)
-    tabVoice.draw(context, tabStave)
+  const tabStave = new TabStave(MARGIN_X, TAB_Y, staveWidth, {
+    num_lines: tuning.openMidis.length,
   })
+  tabStave.addClef('tab')
+  tabStave.setContext(context).draw()
+
+  const staveNotes = segment.notes.map((note) => {
+    const staveNote = new StaveNote({
+      clef: 'bass',
+      keys: [toVexKey(note.name, note.midi)],
+      duration: 'q',
+    })
+    if (note.isApproach) staveNote.setStyle({ fillStyle: '#888' })
+    return staveNote
+  })
+  const voice = new Voice({
+    num_beats: segment.notes.length,
+    beat_value: 4,
+  }).addTickables(staveNotes)
+  // 依小節慣例自動補升降記號（重複音不重畫）
+  Accidental.applyAccidentals([voice], 'C')
+
+  const tabNotes = segment.positions.map((position, i) => {
+    const tabNote = new TabNote({
+      positions: [
+        {
+          str: tuning.openMidis.length - position.string,
+          fret: position.fret,
+        },
+      ],
+      duration: 'q',
+    })
+    if (segment.notes[i]?.isApproach) tabNote.setStyle({ fillStyle: '#888' })
+    return tabNote
+  })
+  const tabVoice = new Voice({
+    num_beats: segment.notes.length,
+    beat_value: 4,
+  }).addTickables(tabNotes)
+
+  new Formatter()
+    .joinVoices([voice])
+    .joinVoices([tabVoice])
+    .format([voice, tabVoice], staveWidth - HEAD_WIDTH)
+
+  voice.draw(context, stave)
+  tabVoice.draw(context, tabStave)
 }
