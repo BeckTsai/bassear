@@ -1,0 +1,88 @@
+import { describe, expect, test } from 'vitest'
+import { TUNING_4, TUNING_5, solveFingering } from './fretboard'
+
+describe('調弦定義', () => {
+  test('5 弦 BEADG：B0 E1 A1 D2 G2', () => {
+    expect(TUNING_5.openMidis).toEqual([23, 28, 33, 38, 43])
+  })
+
+  test('4 弦 EADG', () => {
+    expect(TUNING_4.openMidis).toEqual([28, 33, 38, 43])
+  })
+})
+
+describe('solveFingering（把位窗內解運指）', () => {
+  test('B0 → 5 弦空弦（string 0, fret 0）', () => {
+    const result = solveFingering([23], TUNING_5, { lowFret: 0, span: 4 })
+    expect(result).toEqual([{ string: 0, fret: 0 }])
+  })
+
+  test('Cmaj7 R357（C2 E2 G2 B2）在 1–4 格把位窗內可解', () => {
+    const result = solveFingering([36, 40, 43, 47], TUNING_5, {
+      lowFret: 1,
+      span: 4,
+    })
+    expect(result).not.toBeNull()
+    for (const [i, pos] of result!.entries()) {
+      // 每個位置音高正確
+      expect(TUNING_5.openMidis[pos.string] + pos.fret).toBe(
+        [36, 40, 43, 47][i],
+      )
+      // 按弦音在窗內；空弦（fret 0）例外允許
+      if (pos.fret !== 0) {
+        expect(pos.fret).toBeGreaterThanOrEqual(1)
+        expect(pos.fret).toBeLessThanOrEqual(4)
+      }
+    }
+  })
+
+  test('同一組音在不同把位窗解出不同位置（同一練習換把位）', () => {
+    const low = solveFingering([36, 40, 43, 47], TUNING_5, {
+      lowFret: 1,
+      span: 4,
+    })
+    const high = solveFingering([36, 40, 43, 47], TUNING_5, {
+      lowFret: 12,
+      span: 4,
+    })
+    expect(low).not.toBeNull()
+    expect(high).not.toBeNull()
+    expect(high).not.toEqual(low)
+    // 高把位：C2 = B 弦 13 格
+    expect(high![0]).toEqual({ string: 0, fret: 13 })
+  })
+
+  test('窗內無解時回傳 null（C1 只在 B 弦 1 格，5–8 格窗解不出）', () => {
+    expect(solveFingering([24], TUNING_5, { lowFret: 5, span: 4 })).toBeNull()
+  })
+
+  test('4 弦模式彈不到 B0 → null', () => {
+    expect(solveFingering([23], TUNING_4, { lowFret: 0, span: 4 })).toBeNull()
+  })
+
+  test('雙八度跑句（C2→C4）需要大窗，0–17 格可解', () => {
+    const midis = [36, 40, 43, 47, 48, 52, 55, 59, 60]
+    const result = solveFingering(midis, TUNING_5, { lowFret: 0, span: 18 })
+    expect(result).not.toBeNull()
+  })
+
+  test('偏好移動最小的解：相鄰音落在相近把位', () => {
+    const result = solveFingering([33, 38, 43], TUNING_5, {
+      lowFret: 0,
+      span: 5,
+    })
+    expect(result).not.toBeNull()
+    // A1 D2 G2 最省力的解是三條空弦
+    expect(result).toEqual([
+      { string: 2, fret: 0 },
+      { string: 3, fret: 0 },
+      { string: 4, fret: 0 },
+    ])
+  })
+
+  test('超出指板（24 格以上）→ null', () => {
+    expect(
+      solveFingering([68], TUNING_5, { lowFret: 20, span: 6 }),
+    ).toBeNull()
+  })
+})
