@@ -11,7 +11,11 @@ import {
 import { padVoicing } from '../../audio/voicing'
 import { QUALITIES, QUALITY_IDS, type QualityId } from '../../core/qualities'
 import type { Progression } from '../../core/generator'
-import { generateSolvedSegments } from '../../core/solve'
+import {
+  FULL_FRETBOARD,
+  generateAllPatternsSolved,
+  generateSolvedSegments,
+} from '../../core/solve'
 import { TUNING_4, TUNING_5 } from '../../core/fretboard'
 import { PATTERNS, getPattern, type PatternNote } from '../../core/patterns'
 import { ROOT_SPELLINGS, formatNoteName, toPractical } from '../../core/spelling'
@@ -23,7 +27,13 @@ import {
   logPractice,
 } from '../../storage/db'
 import { aggregateHeatmap, type HeatmapGrid } from '../../storage/heatmap'
+import { FretboardView } from './FretboardView'
 import { ProgressMatrix } from './ProgressMatrix'
+
+/** 排列選單的「全部排列」特殊值 */
+const ALL_PATTERNS = 'all'
+/** 把位選單的「全指板」特殊值 */
+const FULL_BOARD = -1
 
 const PATTERN_GROUPS = [
   { label: '相鄰排列', kind: 'adjacent' },
@@ -57,13 +67,17 @@ export function M1Practice() {
   const [message, setMessage] = useState('')
 
   const tuning = strings === 5 ? TUNING_5 : TUNING_4
-  const patternKind = getPattern(patternId).kind
+  const isAllPatterns = patternId === ALL_PATTERNS
+  const patternKind = isAllPatterns ? null : getPattern(patternId).kind
   const isTwoOctave = patternKind === 'twoOctave'
-  const isAlternating = patternKind === 'alternating'
+  // 往返句只作用於交替排列；全部排列模式含交替排列，開關有效
+  const hasAlternating = isAllPatterns || patternKind === 'alternating'
+  const isFullBoard = lowFret === FULL_BOARD
   // 雙八度跑句橫跨 0–17 格，固定全指板窗
   const window = useMemo(
-    () => (isTwoOctave ? { lowFret: 0, span: 18 } : { lowFret, span }),
-    [isTwoOctave, lowFret, span],
+    () =>
+      isTwoOctave || isFullBoard ? FULL_FRETBOARD : { lowFret, span },
+    [isTwoOctave, isFullBoard, lowFret, span],
   )
 
   const refreshHeatmap = useCallback(async () => {
@@ -76,19 +90,19 @@ export function M1Practice() {
   }, [refreshHeatmap])
 
   const { solved, unsolvable } = useMemo(() => {
-    const result = generateSolvedSegments(
-      {
-        id: 'm1',
-        module: 'M1',
-        quality,
-        rootPc,
-        patternId,
-        progression,
-        positionWindow: window,
-        retrograde,
-      },
-      tuning,
-    )
+    const base = {
+      id: 'm1',
+      module: 'M1' as const,
+      quality,
+      rootPc,
+      progression,
+      positionWindow: window,
+      retrograde,
+    }
+    // 全部排列模式固定單一和弦（12 調 × 20 條會過量）
+    const result = isAllPatterns
+      ? generateAllPatternsSolved({ ...base, progression: 'single' }, tuning)
+      : generateSolvedSegments({ ...base, patternId }, tuning)
     const display: SolvedSegment[] = result.solved.map((segment) => ({
       label: segment.label,
       rootPc: segment.rootPc,
@@ -102,7 +116,7 @@ export function M1Practice() {
       chordMidis: padVoicing(segment.rootMidi, QUALITIES[quality].intervals),
     }))
     return { solved: display, unsolvable: result.unsolvable }
-  }, [quality, rootPc, patternId, progression, window, tuning, practicalSpelling, retrograde])
+  }, [quality, rootPc, patternId, isAllPatterns, progression, window, tuning, practicalSpelling, retrograde])
 
   useEffect(() => {
     setEngineBpm(bpm)
@@ -167,17 +181,19 @@ export function M1Practice() {
   }
 
   async function handleLogPractice() {
+    // 同根音去重複（全部排列模式 20 段同根音只記 1 筆）
+    const uniqueRoots = [...new Set(solved.map((segment) => segment.rootPc))]
     await logPractice(
-      solved.map((segment) => ({
+      uniqueRoots.map((pc) => ({
         module: 'M1',
         quality,
-        rootPc: segment.rootPc,
+        rootPc: pc,
         patternId,
-        progression,
+        progression: isAllPatterns ? 'single' : progression,
       })),
     )
     await refreshHeatmap()
-    setMessage(`已記錄 ${solved.length} 個組合 ✓`)
+    setMessage(`已記錄 ${uniqueRoots.length} 個組合 ✓`)
     setTimeout(() => setMessage(''), 3000)
   }
 
@@ -199,7 +215,9 @@ export function M1Practice() {
         </label>
 
         <label>
-          {progression === 'single' ? '根音' : '根音（五度圈起點）'}
+          {progression === 'single' || isAllPatterns
+            ? '根音'
+            : '根音（五度圈起點）'}
           <select
             value={rootPc}
             onChange={(e) => setRootPc(Number(e.target.value))}
@@ -218,6 +236,7 @@ export function M1Practice() {
             value={patternId}
             onChange={(e) => setPatternId(e.target.value)}
           >
+            <option value={ALL_PATTERNS}>全部排列（20 條）</option>
             {PATTERN_GROUPS.map((group) => (
               <optgroup key={group.kind} label={group.label}>
                 {PATTERNS.filter((p) =>
@@ -234,11 +253,14 @@ export function M1Practice() {
           </select>
         </label>
 
-        <label>
+        <label
+          title={isAllPatterns ? '全部排列模式固定單一和弦' : undefined}
+        >
           行進
           <select
-            value={progression}
+            value={isAllPatterns ? 'single' : progression}
             onChange={(e) => setProgression(e.target.value as Progression)}
+            disabled={isAllPatterns}
           >
             <option value="single">單一和弦</option>
             <option value="cycle-asc">五度圈上行（C→F→B♭…）</option>
@@ -253,6 +275,7 @@ export function M1Practice() {
             onChange={(e) => setLowFret(Number(e.target.value))}
             disabled={isTwoOctave}
           >
+            <option value={FULL_BOARD}>全指板（0–24 格）</option>
             {Array.from({ length: 13 }, (_, fret) => (
               <option key={fret} value={fret}>
                 第 {fret}–{fret + span - 1} 格
@@ -266,7 +289,7 @@ export function M1Practice() {
           <select
             value={span}
             onChange={(e) => setSpan(Number(e.target.value))}
-            disabled={isTwoOctave}
+            disabled={isTwoOctave || isFullBoard}
           >
             <option value={4}>4 格</option>
             <option value={5}>5 格</option>
@@ -299,7 +322,7 @@ export function M1Practice() {
             type="checkbox"
             checked={retrograde}
             onChange={(e) => setRetrograde(e.target.checked)}
-            disabled={!isAlternating}
+            disabled={!hasAlternating}
           />
           往返句（去而復返）
         </label>
@@ -341,6 +364,16 @@ export function M1Practice() {
         </button>
         {message && <span className="message">{message}</span>}
       </section>
+
+      <FretboardView
+        rootPc={
+          currentIndex !== undefined && solved[currentIndex]
+            ? solved[currentIndex].rootPc
+            : rootPc
+        }
+        qualityId={quality}
+        tuning={tuning}
+      />
 
       {unsolvable.length > 0 && (
         <p className="warning">

@@ -91,6 +91,28 @@ button:disabled {
   border-radius: 6px;
 }
 
+.fretboard {
+  margin: 0 0 12px;
+  padding: 10px 12px;
+  background: #fff;
+  border: 1px solid #e2e0da;
+  border-radius: 8px;
+  overflow-x: auto;
+}
+
+.fretboard figcaption {
+  font-size: 0.85rem;
+  color: #444;
+  margin-bottom: 6px;
+}
+
+.fretboard svg {
+  width: 100%;
+  height: auto;
+  display: block;
+  min-width: 640px;
+}
+
 .score-list {
   display: flex;
   flex-wrap: wrap;
