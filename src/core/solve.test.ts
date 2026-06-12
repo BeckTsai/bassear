@@ -3,6 +3,7 @@ import { TUNING_5 } from './fretboard'
 import {
   FULL_FRETBOARD,
   generateAllPatternsSolved,
+  generateAllPositionsSolved,
   generateSolvedSegments,
 } from './solve'
 import type { Exercise } from './generator'
@@ -140,5 +141,57 @@ describe('generateAllPatternsSolved（單一和弦 × 全部 20 條排列）', (
     )
     expect(unsolvable.some((label) => label.includes('雙八度'))).toBe(true)
   })
+})
 
+describe('generateAllPositionsSolved（同一排列展開所有把位）', () => {
+  const base = {
+    id: 'pos-test',
+    module: 'M1' as const,
+    quality: 'maj7' as const,
+    rootPc: 0,
+    patternId: 'adj-asc-R',
+    progression: 'single' as const,
+  }
+
+  test('CMaj7 R357 沿指板找出多個相異把位的彈法', () => {
+    const { solved, unsolvable } = generateAllPositionsSolved(base, TUNING_5, 5)
+    expect(unsolvable).toEqual([])
+    expect(solved.length).toBeGreaterThanOrEqual(4)
+  })
+
+  test('每段音高正確且指法不重複', () => {
+    const { solved } = generateAllPositionsSolved(base, TUNING_5, 5)
+    const seen = new Set<string>()
+    for (const segment of solved) {
+      const key = JSON.stringify(segment.positions)
+      expect(seen.has(key)).toBe(false)
+      seen.add(key)
+      for (const [i, pos] of segment.positions.entries()) {
+        expect(TUNING_5.openMidis[pos.string] + pos.fret).toBe(
+          segment.notes[i].midi,
+        )
+      }
+    }
+  })
+
+  test('標籤標明實際格數範圍，並依把位由低到高排序', () => {
+    const { solved } = generateAllPositionsSolved(base, TUNING_5, 5)
+    for (const segment of solved) {
+      expect(segment.label).toMatch(/第 \d+–\d+ 格/)
+    }
+    const lows = solved.map((s) =>
+      Math.min(...s.positions.map((p) => p.fret)),
+    )
+    expect(lows).toEqual([...lows].sort((a, b) => a - b))
+  })
+
+  test('完全無解時回報一筆 unsolvable（雙八度跨 24 半音塞不進任何 4 格窗）', () => {
+    const { solved, unsolvable } = generateAllPositionsSolved(
+      { ...base, patternId: 'two-octave' },
+      TUNING_5,
+      4,
+    )
+    expect(solved).toHaveLength(0)
+    expect(unsolvable).toHaveLength(1)
+  })
 })

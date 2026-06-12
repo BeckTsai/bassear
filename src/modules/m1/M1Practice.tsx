@@ -14,6 +14,7 @@ import type { Progression } from '../../core/generator'
 import {
   FULL_FRETBOARD,
   generateAllPatternsSolved,
+  generateAllPositionsSolved,
   generateSolvedSegments,
 } from '../../core/solve'
 import { TUNING_4, TUNING_5 } from '../../core/fretboard'
@@ -73,6 +74,9 @@ export function M1Practice() {
   // 往返句只作用於交替排列；全部排列模式含交替排列，開關有效
   const hasAlternating = isAllPatterns || patternKind === 'alternating'
   const isFullBoard = lowFret === FULL_BOARD
+  // 單一和弦＋指定排列＋全指板 → 展開該排列在所有把位的彈法
+  const isAllPositions =
+    isFullBoard && !isAllPatterns && !isTwoOctave && progression === 'single'
   // 雙八度跑句橫跨 0–17 格，固定全指板窗
   const window = useMemo(
     () =>
@@ -102,7 +106,9 @@ export function M1Practice() {
     // 全部排列模式固定單一和弦（12 調 × 20 條會過量）
     const result = isAllPatterns
       ? generateAllPatternsSolved({ ...base, progression: 'single' }, tuning)
-      : generateSolvedSegments({ ...base, patternId }, tuning)
+      : isAllPositions
+        ? generateAllPositionsSolved({ ...base, patternId }, tuning, span)
+        : generateSolvedSegments({ ...base, patternId }, tuning)
     const display: SolvedSegment[] = result.solved.map((segment) => ({
       label: segment.label,
       rootPc: segment.rootPc,
@@ -116,7 +122,7 @@ export function M1Practice() {
       chordMidis: padVoicing(segment.rootMidi, QUALITIES[quality].intervals),
     }))
     return { solved: display, unsolvable: result.unsolvable }
-  }, [quality, rootPc, patternId, isAllPatterns, progression, window, tuning, practicalSpelling, retrograde])
+  }, [quality, rootPc, patternId, isAllPatterns, isAllPositions, span, progression, window, tuning, practicalSpelling, retrograde])
 
   useEffect(() => {
     setEngineBpm(bpm)
@@ -289,7 +295,7 @@ export function M1Practice() {
           <select
             value={span}
             onChange={(e) => setSpan(Number(e.target.value))}
-            disabled={isTwoOctave || isFullBoard}
+            disabled={isTwoOctave}
           >
             <option value={4}>4 格</option>
             <option value={5}>5 格</option>

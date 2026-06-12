@@ -81,6 +81,50 @@ export function generateAllPatternsSolved(
   return { solved, unsolvable }
 }
 
+/**
+ * 同一排列展開所有把位：把指定窗寬的把位窗從第 0 格滑到指板末端，
+ * 逐窗解運指、去除重複指法，依把位由低到高列出（單一和弦用）。
+ * 全部把位都無解時回報一筆 unsolvable。
+ */
+export function generateAllPositionsSolved(
+  exercise: Omit<Exercise, 'positionWindow'>,
+  tuning: Tuning,
+  span: number,
+): SolveResult {
+  const label = chordLabel(exercise.rootPc, exercise.quality)
+  const seen = new Set<string>()
+  const solved: SolvedSegment[] = []
+
+  for (let lowFret = 0; lowFret <= MAX_FRET - span + 1; lowFret++) {
+    const segment = solveSegment(
+      { ...exercise, positionWindow: { lowFret, span } },
+      tuning,
+      exercise.rootPc,
+      label,
+    )
+    if (!segment) continue
+    const key = JSON.stringify(segment.positions)
+    if (seen.has(key)) continue
+    seen.add(key)
+    const frets = segment.positions.map((p) => p.fret)
+    solved.push({
+      ...segment,
+      label: `${label} · 第 ${Math.min(...frets)}–${Math.max(...frets)} 格`,
+    })
+  }
+
+  // 同把位窗可能滑出相同低格但不同高格的解，仍依實際最低格排序
+  const ordered = [...solved].sort(
+    (a, b) =>
+      Math.min(...a.positions.map((p) => p.fret)) -
+      Math.min(...b.positions.map((p) => p.fret)),
+  )
+  return {
+    solved: ordered,
+    unsolvable: ordered.length === 0 ? [label] : [],
+  }
+}
+
 function solveSegment(
   exercise: Exercise,
   tuning: Tuning,
