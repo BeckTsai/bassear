@@ -1,8 +1,16 @@
-import { solveFingering, type FretPosition, type Tuning } from './fretboard'
+import { MAX_FRET, solveFingering, type FretPosition, type Tuning } from './fretboard'
 import { circleOfFifths } from './circleOfFifths'
-import { lowestRootMidi, type Exercise, type ExerciseSegment } from './generator'
+import {
+  lowestRootMidi,
+  type Exercise,
+  type ExerciseSegment,
+  type PositionWindow,
+} from './generator'
 import { chordLabel } from './qualities'
-import { appendRetrograde, getPattern, realizePattern } from './patterns'
+import { PATTERNS, appendRetrograde, getPattern, realizePattern } from './patterns'
+
+/** 全指板把位窗：0–24 格 */
+export const FULL_FRETBOARD: PositionWindow = { lowFret: 0, span: MAX_FRET + 1 }
 
 export interface SolvedSegment extends ExerciseSegment {
   /** 選定的框架根音 MIDI（和弦 pad 取音用） */
@@ -41,6 +49,32 @@ export function generateSolvedSegments(
   for (const rootPc of roots) {
     const label = chordLabel(rootPc, exercise.quality)
     const segment = solveSegment(exercise, tuning, rootPc, label)
+    if (segment) solved.push(segment)
+    else unsolvable.push(label)
+  }
+  return { solved, unsolvable }
+}
+
+/**
+ * 單一和弦 × 全部 20 條排列。每條排列一段，
+ * 標籤為「和弦名 · 排列名」；解不出的列入 unsolvable。
+ */
+export function generateAllPatternsSolved(
+  exercise: Omit<Exercise, 'patternId'>,
+  tuning: Tuning,
+): SolveResult {
+  const solved: SolvedSegment[] = []
+  const unsolvable: string[] = []
+  const prefix = chordLabel(exercise.rootPc, exercise.quality)
+
+  for (const pattern of PATTERNS) {
+    const label = `${prefix} · ${pattern.label}`
+    const segment = solveSegment(
+      { ...exercise, patternId: pattern.id },
+      tuning,
+      exercise.rootPc,
+      label,
+    )
     if (segment) solved.push(segment)
     else unsolvable.push(label)
   }

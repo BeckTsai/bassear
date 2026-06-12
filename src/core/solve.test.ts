@@ -1,6 +1,10 @@
 import { describe, expect, test } from 'vitest'
 import { TUNING_5 } from './fretboard'
-import { generateSolvedSegments } from './solve'
+import {
+  FULL_FRETBOARD,
+  generateAllPatternsSolved,
+  generateSolvedSegments,
+} from './solve'
 import type { Exercise } from './generator'
 
 const cycleExercise: Exercise = {
@@ -98,4 +102,43 @@ describe('generateSolvedSegments（八度搜尋：低把位涵蓋全 12 根音�
     expect(solved).toHaveLength(0)
     expect(unsolvable).toHaveLength(1)
   })
+})
+
+describe('generateAllPatternsSolved（單一和弦 × 全部 20 條排列）', () => {
+  const base = {
+    id: 'all-test',
+    module: 'M1' as const,
+    quality: 'maj7' as const,
+    rootPc: 0,
+    progression: 'single' as const,
+    positionWindow: FULL_FRETBOARD,
+  }
+
+  test('全指板窗下 20 條排列全部可解，標籤含和弦名與排列名', () => {
+    const { solved, unsolvable } = generateAllPatternsSolved(base, TUNING_5)
+    expect(unsolvable).toEqual([])
+    expect(solved).toHaveLength(20)
+    expect(solved[0].label).toBe('CMaj7 · R357')
+    expect(solved.map((s) => s.label)).toContain('CMaj7 · 雙八度跑句')
+  })
+
+  test('retrograde 只影響交替排列（7 音），相鄰仍 4 音', () => {
+    const { solved } = generateAllPatternsSolved(
+      { ...base, retrograde: true },
+      TUNING_5,
+    )
+    const adjacent = solved.find((s) => s.label.endsWith('R357'))
+    const alternating = solved.find((s) => s.label.endsWith('R537'))
+    expect(adjacent?.notes).toHaveLength(4)
+    expect(alternating?.notes).toHaveLength(7)
+  })
+
+  test('窄把位窗時，塞不下的排列列入 unsolvable（如雙八度）', () => {
+    const { unsolvable } = generateAllPatternsSolved(
+      { ...base, positionWindow: { lowFret: 3, span: 4 } },
+      TUNING_5,
+    )
+    expect(unsolvable.some((label) => label.includes('雙八度'))).toBe(true)
+  })
+
 })
