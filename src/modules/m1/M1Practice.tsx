@@ -23,7 +23,13 @@ import {
 } from '../../core/solve'
 import { TUNING_4, TUNING_5 } from '../../core/fretboard'
 import { PATTERNS, getPattern, type PatternNote } from '../../core/patterns'
-import { ROOT_SPELLINGS, formatNoteName, toPractical } from '../../core/spelling'
+import {
+  ROOT_SPELLINGS,
+  formatNoteName,
+  midiDisplayName,
+  toPractical,
+} from '../../core/spelling'
+import { mod12 } from '../../core/pitch'
 import { ScoreView, type ScoreSegment } from '../../notation/ScoreView'
 import {
   exportJson,
@@ -33,6 +39,7 @@ import {
 } from '../../storage/db'
 import { aggregateHeatmap, type HeatmapGrid } from '../../storage/heatmap'
 import { FretboardView } from './FretboardView'
+import { PlayVerify, type VerifyTarget } from './PlayVerify'
 import { ProgressMatrix } from './ProgressMatrix'
 
 /** 排列選單的「全部排列」特殊值 */
@@ -130,6 +137,23 @@ export function M1Practice() {
     }))
     return { solved: display, unsolvable: result.unsolvable }
   }, [quality, rootPc, patternId, isAllPatterns, isAllPositions, span, progression, window, tuning, practicalSpelling, retrograde])
+
+  const verifyTargets = useMemo<VerifyTarget[]>(
+    () =>
+      solved.flatMap((segment) =>
+        segment.notes.map((note, i) => {
+          const pos = segment.positions[i]
+          const stringName = formatNoteName(
+            ROOT_SPELLINGS[mod12(tuning.openMidis[pos.string])],
+          )
+          return {
+            midi: note.midi,
+            label: `${midiDisplayName(note.midi)}（${stringName} 弦第 ${pos.fret} 格）`,
+          }
+        }),
+      ),
+    [solved, tuning],
+  )
 
   useEffect(() => {
     setEngineBpm(bpm)
@@ -414,6 +438,8 @@ export function M1Practice() {
         </button>
         {message && <span className="message">{message}</span>}
       </section>
+
+      <PlayVerify targets={verifyTargets} a4={a4} />
 
       <FretboardView
         rootPc={

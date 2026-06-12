@@ -30,6 +30,89 @@ header h1 {
   color: #666;
 }
 
+.tabs {
+  display: flex;
+  gap: 8px;
+  margin: 8px 0 16px;
+}
+
+.tabs .tab {
+  background: #eceae4;
+  color: #444;
+}
+
+.tabs .tab.active {
+  background: #2c5f8a;
+  color: #fff;
+}
+
+.play-verify {
+  padding: 12px;
+  background: #fff;
+  border: 1px solid #e2e0da;
+  border-radius: 8px;
+  margin-bottom: 12px;
+}
+
+.play-verify h2 {
+  font-size: 1rem;
+  margin: 0 0 8px;
+}
+
+.play-verify .transport {
+  border: none;
+  padding: 0;
+  margin-bottom: 8px;
+}
+
+.verify-status .target {
+  font-size: 1.3rem;
+}
+
+.correct {
+  color: #2a7a2a;
+}
+
+.wrong {
+  color: #b3261e;
+}
+
+.muted {
+  color: #999;
+}
+
+.readout {
+  padding: 12px;
+  background: #fff;
+  border: 1px solid #e2e0da;
+  border-radius: 8px;
+  margin: 12px 0;
+}
+
+.readout-main {
+  font-size: 2rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.note-log li {
+  margin: 4px 0;
+}
+
+.m3-answers {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(110px, 1fr));
+  gap: 8px;
+  margin: 12px 0;
+}
+
+.m3-answers .answer-correct {
+  background: #2e7d32;
+}
+
+.m3-answers .answer-wrong {
+  background: #b3261e;
+}
+
 .controls,
 .transport {
   display: flex;

@@ -1,4 +1,4 @@
-import { mod12 } from './pitch'
+import { fromMidi, mod12 } from './pitch'
 
 export type Letter = 'A' | 'B' | 'C' | 'D' | 'E' | 'F' | 'G'
 
@@ -99,6 +99,12 @@ export function formatNoteName(name: NoteName): string {
     throw new Error(`不支援的升降記號數：${name.accidental}`)
   }
   return `${name.letter}${symbol}`
+}
+
+/** MIDI → 顯示名稱（慣用拼法＋科學音高八度），如 34 → "B♭1"（UI 顯示用） */
+export function midiDisplayName(midi: number): string {
+  const { pc, octave } = fromMidi(midi)
+  return `${formatNoteName(ROOT_SPELLINGS[pc])}${octave}`
 }
 
 /**

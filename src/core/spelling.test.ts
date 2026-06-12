@@ -99,6 +99,15 @@ describe('formatNoteName', () => {
   })
 })
 
+describe('midiDisplayName（MIDI → 慣用拼法＋八度）', () => {
+  test('MIDI 34 → B♭1、MIDI 60 → C4、MIDI 23 → B0', async () => {
+    const { midiDisplayName } = await import('./spelling')
+    expect(midiDisplayName(34)).toBe('B♭1')
+    expect(midiDisplayName(60)).toBe('C4')
+    expect(midiDisplayName(23)).toBe('B0')
+  })
+})
+
 describe('writtenOctaveForMidi（記譜八度跟著字母走）', () => {
   test('C4 = MIDI 60 → 八度 4', () => {
     expect(writtenOctaveForMidi({ letter: 'C', accidental: 0 }, 60)).toBe(4)

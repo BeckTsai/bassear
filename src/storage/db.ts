@@ -13,13 +13,32 @@ export interface PracticeLogEntry {
   progression: Progression
 }
 
+/** 作答紀錄（PLAN.md §6 Attempt；P2 起 M3 使用） */
+export interface AttemptEntry {
+  id?: number
+  ts: number
+  module: 'M3'
+  /** 題目屬性 */
+  quality: QualityId
+  rootPc: number
+  /** 作答屬性 */
+  answer: QualityId
+  correct: boolean
+  responseMs: number
+}
+
 class BassEarDb extends Dexie {
   practiceLog!: Table<PracticeLogEntry, number>
+  attempts!: Table<AttemptEntry, number>
 
   constructor() {
     super('bassear')
     this.version(1).stores({
       practiceLog: '++id, ts, quality, [quality+rootPc]',
+    })
+    this.version(2).stores({
+      practiceLog: '++id, ts, quality, [quality+rootPc]',
+      attempts: '++id, ts, module, quality',
     })
   }
 }
@@ -37,11 +56,18 @@ export async function getAllPracticeLogs(): Promise<PracticeLogEntry[]> {
   return db.practiceLog.toArray()
 }
 
-/** 匯出全部練習紀錄為 JSON 檔下載 */
+export async function logAttempt(
+  entry: Omit<AttemptEntry, 'id' | 'ts'>,
+): Promise<void> {
+  await db.attempts.add({ ...entry, ts: Date.now() })
+}
+
+/** 匯出全部練習與作答紀錄為 JSON 檔下載 */
 export async function exportJson(): Promise<void> {
   const logs = await getAllPracticeLogs()
+  const attempts = await db.attempts.toArray()
   const blob = new Blob(
-    [JSON.stringify({ version: 1, practiceLog: logs }, null, 2)],
+    [JSON.stringify({ version: 2, practiceLog: logs, attempts }, null, 2)],
     { type: 'application/json' },
   )
   const url = URL.createObjectURL(blob)
@@ -72,5 +98,19 @@ export async function importJson(file: File): Promise<number> {
     )
     .map(({ id: _id, ...rest }) => rest)
   await db.practiceLog.bulkAdd(entries)
-  return entries.length
+
+  const attempts = Array.isArray(
+    (parsed as { attempts?: unknown }).attempts,
+  )
+    ? (parsed as { attempts: AttemptEntry[] }).attempts
+        .filter(
+          (entry) =>
+            typeof entry.ts === 'number' &&
+            typeof entry.correct === 'boolean',
+        )
+        .map(({ id: _id, ...rest }) => rest)
+    : []
+  if (attempts.length > 0) await db.attempts.bulkAdd(attempts)
+
+  return entries.length + attempts.length
 }

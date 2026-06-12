@@ -260,6 +260,19 @@ export async function playSegments(
   startTransportIfNeeded(T)
 }
 
+/** 即放一個和弦（M3 聽辨出題用，不經 Transport） */
+export async function playChordOnce(
+  midis: number[],
+  durationSec = 1.8,
+): Promise<void> {
+  const T = await loadTone()
+  await T.start()
+  getPadSynth(T).triggerAttackRelease(
+    midis.map((midi) => midiToFreq(midi, a4)),
+    durationSec,
+  )
+}
+
 export function stopPlayback(): void {
   if (!tone) return
   const transport = tone.getTransport()
