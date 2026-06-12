@@ -113,7 +113,7 @@ export function M1Practice() {
       setMetronomeOn(false)
     } else {
       setEngineBpm(bpm)
-      startMetronome()
+      await startMetronome()
       setMetronomeOn(true)
     }
   }
@@ -128,7 +128,7 @@ export function M1Practice() {
     await ensureAudioStarted()
     setEngineBpm(bpm)
     setPlaying(true)
-    playSegments(
+    await playSegments(
       solved.map((segment) => ({
         noteMidis: segment.noteMidis,
         chordMidis: segment.chordMidis,

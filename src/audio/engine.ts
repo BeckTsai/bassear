@@ -1,4 +1,6 @@
-import * as Tone from 'tone'
+import type * as ToneType from 'tone'
+
+type ToneModule = typeof ToneType
 
 /** 一段可播放的練習：旋律音序＋伴奏和弦 */
 export interface PlayableSegment {
@@ -12,15 +14,29 @@ export interface PlayOptions {
   onDone?: () => void
 }
 
-let clickSynth: Tone.MembraneSynth | null = null
-let bassSynth: Tone.Synth | null = null
-let padSynth: Tone.PolySynth | null = null
+// Tone.js 延遲載入：首次音訊操作（必為使用者手勢）才下載模組
+let tone: ToneModule | null = null
+let tonePromise: Promise<ToneModule> | null = null
+let desiredBpm = 80
+
+async function loadTone(): Promise<ToneModule> {
+  tonePromise ??= import('tone').then((mod) => {
+    tone = mod
+    mod.getTransport().bpm.value = desiredBpm
+    return mod
+  })
+  return tonePromise
+}
+
+let clickSynth: ToneType.MembraneSynth | null = null
+let bassSynth: ToneType.Synth | null = null
+let padSynth: ToneType.PolySynth | null = null
 
 let metronomeEventId: number | null = null
 let playbackEventIds: number[] = []
 
-function getClickSynth(): Tone.MembraneSynth {
-  clickSynth ??= new Tone.MembraneSynth({
+function getClickSynth(T: ToneModule): ToneType.MembraneSynth {
+  clickSynth ??= new T.MembraneSynth({
     pitchDecay: 0.008,
     octaves: 2,
     envelope: { attack: 0.001, decay: 0.08, sustain: 0, release: 0.05 },
@@ -29,8 +45,8 @@ function getClickSynth(): Tone.MembraneSynth {
   return clickSynth
 }
 
-function getBassSynth(): Tone.Synth {
-  bassSynth ??= new Tone.Synth({
+function getBassSynth(T: ToneModule): ToneType.Synth {
+  bassSynth ??= new T.Synth({
     oscillator: { type: 'triangle' },
     envelope: { attack: 0.01, decay: 0.2, sustain: 0.5, release: 0.2 },
     volume: -4,
@@ -38,8 +54,8 @@ function getBassSynth(): Tone.Synth {
   return bassSynth
 }
 
-function getPadSynth(): Tone.PolySynth {
-  padSynth ??= new Tone.PolySynth(Tone.Synth, {
+function getPadSynth(T: ToneModule): ToneType.PolySynth {
+  padSynth ??= new T.PolySynth(T.Synth, {
     oscillator: { type: 'sine' },
     envelope: { attack: 0.05, decay: 0.3, sustain: 0.6, release: 0.4 },
     volume: -16,
@@ -49,76 +65,107 @@ function getPadSynth(): Tone.PolySynth {
 
 /** iOS Safari 需在使用者手勢內呼叫一次 */
 export async function ensureAudioStarted(): Promise<void> {
-  await Tone.start()
+  const T = await loadTone()
+  await T.start()
 }
 
+/** 同步介面：Tone 未載入時先記住，載入後套用 */
 export function setBpm(bpm: number): void {
-  Tone.getTransport().bpm.value = bpm
+  desiredBpm = bpm
+  if (tone) tone.getTransport().bpm.value = bpm
 }
 
 export function isMetronomeRunning(): boolean {
   return metronomeEventId !== null
 }
 
-export function startMetronome(): void {
+/** 下一個四分音符拍點（tick）；transport 未跑則從 0 起 */
+function nextBeatTicks(T: ToneModule): number {
+  const transport = T.getTransport()
+  if (transport.state !== 'started') return 0
+  const ppq = transport.PPQ
+  return (Math.floor(transport.ticks / ppq) + 1) * ppq
+}
+
+function startTransportIfNeeded(T: ToneModule): void {
+  const transport = T.getTransport()
+  if (transport.state !== 'started') transport.start('+0.05')
+}
+
+export async function startMetronome(): Promise<void> {
   if (metronomeEventId !== null) return
-  const transport = Tone.getTransport()
+  const T = await loadTone()
+  const transport = T.getTransport()
   let beat = 0
-  metronomeEventId = transport.scheduleRepeat((time) => {
-    getClickSynth().triggerAttackRelease(beat % 4 === 0 ? 'G4' : 'C4', '32n', time)
-    beat++
-  }, '4n')
-  if (transport.state !== 'started') transport.start()
+  metronomeEventId = transport.scheduleRepeat(
+    (time) => {
+      getClickSynth(T).triggerAttackRelease(
+        beat % 4 === 0 ? 'G4' : 'C4',
+        '32n',
+        time,
+      )
+      beat++
+    },
+    '4n',
+    `${nextBeatTicks(T)}i`,
+  )
+  startTransportIfNeeded(T)
 }
 
 export function stopMetronome(): void {
-  if (metronomeEventId === null) return
-  Tone.getTransport().clear(metronomeEventId)
+  if (metronomeEventId === null || !tone) return
+  tone.getTransport().clear(metronomeEventId)
   metronomeEventId = null
   stopTransportIfIdle()
 }
 
-function midiToFreq(midi: number): number {
-  return Tone.Frequency(midi, 'midi').toFrequency()
+function midiToFreq(T: ToneModule, midi: number): number {
+  return T.Frequency(midi, 'midi').toFrequency()
 }
 
-/** 依目前 BPM 以四分音符播放各段，段首觸發和弦 pad 與 onSegment 回呼 */
-export function playSegments(
+/**
+ * 以四分音符播放各段，段首觸發和弦 pad 與 onSegment 回呼。
+ * 全部以 Transport tick 排程：與節拍器同一拍格，播放中改 BPM 會一起跟著走。
+ */
+export async function playSegments(
   segments: PlayableSegment[],
   options: PlayOptions,
-): void {
+): Promise<void> {
+  const T = await loadTone()
   stopPlayback()
-  const transport = Tone.getTransport()
-  const beatSeconds = 60 / transport.bpm.value
-  const startAt = transport.seconds + 0.15
+  const transport = T.getTransport()
+  const ppq = transport.PPQ
+  const startTick = nextBeatTicks(T)
+
+  const beatSeconds = () => 60 / transport.bpm.value
 
   let beatOffset = 0
   for (const [index, segment] of segments.entries()) {
-    const segmentStart = startAt + beatOffset * beatSeconds
+    const segmentTick = startTick + beatOffset * ppq
     const segmentBeats = segment.noteMidis.length
 
     playbackEventIds.push(
       transport.schedule((time) => {
-        Tone.getDraw().schedule(() => options.onSegment?.(index), time)
+        T.getDraw().schedule(() => options.onSegment?.(index), time)
         if (options.padEnabled) {
-          getPadSynth().triggerAttackRelease(
-            segment.chordMidis.map(midiToFreq),
-            segmentBeats * beatSeconds * 0.95,
+          getPadSynth(T).triggerAttackRelease(
+            segment.chordMidis.map((midi) => midiToFreq(T, midi)),
+            segmentBeats * beatSeconds() * 0.95,
             time,
           )
         }
-      }, segmentStart),
+      }, `${segmentTick}i`),
     )
 
     for (const [i, midi] of segment.noteMidis.entries()) {
       playbackEventIds.push(
         transport.schedule((time) => {
-          getBassSynth().triggerAttackRelease(
-            midiToFreq(midi),
-            beatSeconds * 0.85,
+          getBassSynth(T).triggerAttackRelease(
+            midiToFreq(T, midi),
+            beatSeconds() * 0.85,
             time,
           )
-        }, segmentStart + i * beatSeconds),
+        }, `${segmentTick + i * ppq}i`),
       )
     }
     beatOffset += segmentBeats
@@ -126,18 +173,17 @@ export function playSegments(
 
   playbackEventIds.push(
     transport.schedule((time) => {
-      Tone.getDraw().schedule(() => {
-        options.onDone?.()
-      }, time)
+      T.getDraw().schedule(() => options.onDone?.(), time)
       stopPlayback()
-    }, startAt + beatOffset * beatSeconds),
+    }, `${startTick + beatOffset * ppq}i`),
   )
 
-  if (transport.state !== 'started') transport.start()
+  startTransportIfNeeded(T)
 }
 
 export function stopPlayback(): void {
-  const transport = Tone.getTransport()
+  if (!tone) return
+  const transport = tone.getTransport()
   for (const id of playbackEventIds) transport.clear(id)
   playbackEventIds = []
   padSynth?.releaseAll()
@@ -145,16 +191,10 @@ export function stopPlayback(): void {
 }
 
 function stopTransportIfIdle(): void {
+  if (!tone) return
   if (metronomeEventId === null && playbackEventIds.length === 0) {
-    const transport = Tone.getTransport()
+    const transport = tone.getTransport()
     transport.stop()
     transport.position = 0
-    transport.seconds = 0
   }
-}
-
-/** 試聽和弦（M1 預覽用） */
-export async function previewChord(midis: number[]): Promise<void> {
-  await ensureAudioStarted()
-  getPadSynth().triggerAttackRelease(midis.map(midiToFreq), 1.6)
 }
