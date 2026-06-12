@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   ensureAudioStarted,
   isMetronomeRunning,
@@ -15,7 +15,12 @@ import { TUNING_4, TUNING_5 } from '../../core/fretboard'
 import { PATTERNS, getPattern, type PatternNote } from '../../core/patterns'
 import { ROOT_SPELLINGS, formatNoteName, toPractical } from '../../core/spelling'
 import { ScoreView, type ScoreSegment } from '../../notation/ScoreView'
-import { getAllPracticeLogs, logPractice, exportJson } from '../../storage/db'
+import {
+  exportJson,
+  getAllPracticeLogs,
+  importJson,
+  logPractice,
+} from '../../storage/db'
 import { aggregateHeatmap, type HeatmapGrid } from '../../storage/heatmap'
 import { ProgressMatrix } from './ProgressMatrix'
 
@@ -40,6 +45,8 @@ export function M1Practice() {
   const [span, setSpan] = useState(5)
   const [strings, setStrings] = useState<5 | 4>(5)
   const [practicalSpelling, setPracticalSpelling] = useState(false)
+  const [retrograde, setRetrograde] = useState(true)
+  const importInputRef = useRef<HTMLInputElement>(null)
   const [bpm, setBpm] = useState(80)
   const [padEnabled, setPadEnabled] = useState(true)
   const [metronomeOn, setMetronomeOn] = useState(false)
@@ -49,7 +56,9 @@ export function M1Practice() {
   const [message, setMessage] = useState('')
 
   const tuning = strings === 5 ? TUNING_5 : TUNING_4
-  const isTwoOctave = getPattern(patternId).kind === 'twoOctave'
+  const patternKind = getPattern(patternId).kind
+  const isTwoOctave = patternKind === 'twoOctave'
+  const isAlternating = patternKind === 'alternating'
   // 雙八度跑句橫跨 0–17 格，固定全指板窗
   const window = useMemo(
     () => (isTwoOctave ? { lowFret: 0, span: 18 } : { lowFret, span }),
@@ -75,6 +84,7 @@ export function M1Practice() {
         patternId,
         progression,
         positionWindow: window,
+        retrograde,
       },
       tuning,
     )
@@ -93,7 +103,7 @@ export function M1Practice() {
       ),
     }))
     return { solved: display, unsolvable: result.unsolvable }
-  }, [quality, rootPc, patternId, progression, window, tuning, practicalSpelling])
+  }, [quality, rootPc, patternId, progression, window, tuning, practicalSpelling, retrograde])
 
   useEffect(() => {
     setEngineBpm(bpm)
@@ -144,6 +154,19 @@ export function M1Practice() {
     )
   }
 
+  async function handleImportFile(file: File) {
+    try {
+      const count = await importJson(file)
+      await refreshHeatmap()
+      setMessage(`已匯入 ${count} 筆紀錄 ✓`)
+    } catch (error) {
+      setMessage(
+        `匯入失敗：${error instanceof Error ? error.message : String(error)}`,
+      )
+    }
+    setTimeout(() => setMessage(''), 5000)
+  }
+
   async function handleLogPractice() {
     await logPractice(
       solved.map((segment) => ({
@@ -177,11 +200,10 @@ export function M1Practice() {
         </label>
 
         <label>
-          根音
+          {progression === 'single' ? '根音' : '根音（五度圈起點）'}
           <select
             value={rootPc}
             onChange={(e) => setRootPc(Number(e.target.value))}
-            disabled={progression !== 'single'}
           >
             {ROOT_SPELLINGS.map((name, pc) => (
               <option key={pc} value={pc}>
@@ -270,7 +292,17 @@ export function M1Practice() {
             checked={practicalSpelling}
             onChange={(e) => setPracticalSpelling(e.target.checked)}
           />
-          實用拼法（B𝄫→A）
+          實用拼法（重升重降改寫為等音）
+        </label>
+
+        <label className="checkbox" title="交替排列含後半句反向（書中規格）">
+          <input
+            type="checkbox"
+            checked={retrograde}
+            onChange={(e) => setRetrograde(e.target.checked)}
+            disabled={!isAlternating}
+          />
+          往返句（去而復返）
         </label>
       </section>
 
@@ -324,7 +356,23 @@ export function M1Practice() {
       <section className="progress">
         <h2>進度矩陣（12 調 × 9 屬性）</h2>
         <ProgressMatrix grid={grid} />
-        <button onClick={() => void exportJson()}>匯出 JSON</button>
+        <div className="data-actions">
+          <button onClick={() => void exportJson()}>匯出 JSON</button>
+          <button onClick={() => importInputRef.current?.click()}>
+            匯入 JSON
+          </button>
+          <input
+            ref={importInputRef}
+            type="file"
+            accept="application/json,.json"
+            hidden
+            onChange={(e) => {
+              const file = e.target.files?.[0]
+              if (file) void handleImportFile(file)
+              e.target.value = ''
+            }}
+          />
+        </div>
       </section>
     </div>
   )

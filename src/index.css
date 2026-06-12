@@ -134,6 +134,11 @@ button:disabled {
   min-width: 36px;
 }
 
+.data-actions {
+  display: flex;
+  gap: 8px;
+}
+
 .progress-matrix td.heat-0 { background: #f5f4f0; color: #999; }
 .progress-matrix td.heat-1 { background: #d7e8d4; }
 .progress-matrix td.heat-2 { background: #a9d3a4; }
