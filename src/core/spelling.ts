@@ -8,8 +8,8 @@ export interface NoteName {
   accidental: number
 }
 
-/** 和弦音度數（七和弦四音） */
-export type Degree = 1 | 3 | 5 | 7
+/** 和弦音度數（七和弦四音；m6 的第四音是 6 度） */
+export type Degree = 1 | 3 | 5 | 6 | 7
 
 const LETTERS: readonly Letter[] = ['C', 'D', 'E', 'F', 'G', 'A', 'B']
 
@@ -43,8 +43,14 @@ export function noteNamePc(name: NoteName): number {
   return mod12(LETTER_PC[name.letter] + name.accidental)
 }
 
-/** 度數 → 根音字母往上幾個字母（3rd=+2、5th=+4、7th=+6） */
-const DEGREE_LETTER_OFFSET: Record<Degree, number> = { 1: 0, 3: 2, 5: 4, 7: 6 }
+/** 度數 → 根音字母往上幾個字母（3rd=+2、5th=+4、6th=+5、7th=+6） */
+const DEGREE_LETTER_OFFSET: Record<Degree, number> = {
+  1: 0,
+  3: 2,
+  5: 4,
+  6: 5,
+  7: 6,
+}
 
 /**
  * 依 PLAN.md §3.2：字母名由度數決定，再依半音差補升降記號。

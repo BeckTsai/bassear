@@ -56,6 +56,10 @@ describe('spellChordTone（字母由度數決定，再補升降）', () => {
   test('根音度數（1）原樣回傳拼法', () => {
     expect(spellChordTone(Fs, 1, 6)).toEqual({ letter: 'F', accidental: 1 })
   })
+
+  test('Cm6 的大六度（pc 9）拼 A 不拼 B𝄫', () => {
+    expect(spellChordTone(C, 6, 9)).toEqual({ letter: 'A', accidental: 0 })
+  })
 })
 
 describe('toPractical（實用拼法：重升重降改寫為等音）', () => {
