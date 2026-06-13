@@ -38,6 +38,13 @@ describe('buildQuestion（M1 彈過的屬性優先出題）', () => {
     expect(question.midis[0]).toBeLessThanOrEqual(59)
   })
 
+  test('SRS 到期的屬性加權 +10：dim7 到期時 roll 中段抽到 dim7', () => {
+    // 權重：dim7 = 11、其餘 8 個各 1，總 19；dim7 區間約 [8/19, 19/19)
+    const rng = () => 0.7
+    const question = buildQuestion({}, rng, new Set(['dim7']))
+    expect(question.quality).toBe('dim7')
+  })
+
   test('M1 練過的屬性權重高：m7 練 20 次後 roll 中段抽到 m7', () => {
     const grid: HeatmapGrid = {
       m7: Array.from({ length: 12 }, () => 0).map((_, i) =>

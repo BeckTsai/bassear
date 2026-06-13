@@ -1,13 +1,21 @@
 import { useState } from 'react'
+import { Dashboard } from './modules/dashboard/Dashboard'
 import { M1Practice } from './modules/m1/M1Practice'
+import { M2Listening } from './modules/m2/M2Listening'
 import { M3Listening } from './modules/m3/M3Listening'
+import { M4PlayTone } from './modules/m4/M4PlayTone'
+import { M6Blues } from './modules/m6/M6Blues'
 import { InputTest } from './modules/input/InputTest'
 
-type View = 'm1' | 'm3' | 'input'
+type View = 'dashboard' | 'm1' | 'm2' | 'm3' | 'm4' | 'm6' | 'input'
 
 const VIEWS: ReadonlyArray<{ id: View; label: string }> = [
-  { id: 'm1', label: 'M1 視奏練習' },
+  { id: 'dashboard', label: '儀表板' },
+  { id: 'm1', label: 'M1 視奏' },
+  { id: 'm2', label: 'M2 級數聽辨' },
   { id: 'm3', label: 'M3 屬性聽辨' },
+  { id: 'm4', label: 'M4 聽奏' },
+  { id: 'm6', label: 'M6 Blues' },
   { id: 'input', label: '輸入測試' },
 ]
 
@@ -30,8 +38,12 @@ export default function App() {
           ))}
         </nav>
       </header>
+      {view === 'dashboard' && <Dashboard />}
       {view === 'm1' && <M1Practice />}
+      {view === 'm2' && <M2Listening />}
       {view === 'm3' && <M3Listening />}
+      {view === 'm4' && <M4PlayTone />}
+      {view === 'm6' && <M6Blues />}
       {view === 'input' && <InputTest />}
     </main>
   )

@@ -2,7 +2,13 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { playChordOnce } from '../../audio/engine'
 import { QUALITIES, QUALITY_IDS, type QualityId } from '../../core/qualities'
 import { chordLabel } from '../../core/qualities'
-import { getAllPracticeLogs, logAttempt } from '../../storage/db'
+import {
+  getAllPracticeLogs,
+  getSrsMap,
+  logAttempt,
+  putSrsItem,
+} from '../../storage/db'
+import { isDue, reviewItem, type SrsItem } from '../../core/srs'
 import { aggregateHeatmap, type HeatmapGrid } from '../../storage/heatmap'
 import { buildQuestion, type M3Question } from './questionGen'
 
@@ -24,21 +30,32 @@ export function M3Listening() {
     totalResponseMs: 0,
   })
   const firstPlayRef = useRef<number | null>(null)
+  const srsRef = useRef<Map<string, SrsItem>>(new Map())
 
-  useEffect(() => {
-    void getAllPracticeLogs().then((logs) => {
-      const heatmap = aggregateHeatmap(logs)
-      setGrid(heatmap)
-      setQuestion(buildQuestion(heatmap, Math.random))
-    })
+  const dueQualities = useCallback(() => {
+    const now = Date.now()
+    return new Set(
+      QUALITY_IDS.filter((id) => isDue(srsRef.current.get(`M3:${id}`), now)),
+    )
   }, [])
 
+  useEffect(() => {
+    void Promise.all([getAllPracticeLogs(), getSrsMap()]).then(
+      ([logs, srsMap]) => {
+        srsRef.current = srsMap
+        const heatmap = aggregateHeatmap(logs)
+        setGrid(heatmap)
+        setQuestion(buildQuestion(heatmap, Math.random, dueQualities()))
+      },
+    )
+  }, [dueQualities])
+
   const nextQuestion = useCallback(() => {
-    setQuestion(buildQuestion(grid, Math.random))
+    setQuestion(buildQuestion(grid, Math.random, dueQualities()))
     setPlayed(false)
     setAnswered(null)
     firstPlayRef.current = null
-  }, [grid])
+  }, [grid, dueQualities])
 
   async function handlePlay() {
     if (!question) return
@@ -63,10 +80,21 @@ export function M3Listening() {
       module: 'M3',
       quality: question.quality,
       rootPc: question.rootPc,
-      answer,
+      answer: QUALITIES[answer].label,
+      expected: QUALITIES[question.quality].label,
       correct,
       responseMs,
     })
+    // SRS 複習：答對升 box、答錯退回
+    const itemKey = `M3:${question.quality}`
+    const item = reviewItem(
+      srsRef.current.get(itemKey) ?? null,
+      itemKey,
+      correct,
+      Date.now(),
+    )
+    srsRef.current.set(itemKey, item)
+    await putSrsItem(item)
   }
 
   const isCorrect = answered !== null && answered === question?.quality

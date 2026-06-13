@@ -260,6 +260,41 @@ export async function playSegments(
   startTransportIfNeeded(T)
 }
 
+/** 即放單音（M2/M5 出題用）；可臨時指定音色（M5 三音色輪換） */
+export async function playNoteOnce(
+  midi: number,
+  durationSec = 1.2,
+  timbre?: InstrumentId,
+): Promise<void> {
+  const T = await loadTone()
+  await T.start()
+  const previous = instrumentId
+  if (timbre) instrumentId = timbre
+  await ensureInstrumentReady(T)
+  triggerNote(T, midi, durationSec, T.now())
+  instrumentId = previous
+}
+
+/** 終止式（I–IV–V–I）建立調性後播放單音（M2 出題） */
+export async function playCadenceThenNote(
+  chords: number[][],
+  noteMidi: number,
+): Promise<void> {
+  const T = await loadTone()
+  await T.start()
+  await ensureInstrumentReady(T)
+  const start = T.now() + 0.05
+  const step = 0.9
+  for (const [i, chord] of chords.entries()) {
+    getPadSynth(T).triggerAttackRelease(
+      chord.map((midi) => midiToFreq(midi, a4)),
+      step * 0.9,
+      start + i * step,
+    )
+  }
+  triggerNote(T, noteMidi, 1.4, start + chords.length * step + 0.4)
+}
+
 /** 即放一個和弦（M3 聽辨出題用，不經 Transport） */
 export async function playChordOnce(
   midis: number[],

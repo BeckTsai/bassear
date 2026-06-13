@@ -98,6 +98,57 @@ header h1 {
   margin: 4px 0;
 }
 
+.bars-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(90px, 1fr));
+  gap: 6px;
+  margin: 12px 0;
+}
+
+.bar-cell {
+  padding: 6px 8px;
+  background: #fff;
+  border: 2px solid #e2e0da;
+  border-radius: 6px;
+  font-size: 0.8rem;
+  text-align: center;
+}
+
+.bar-cell.active {
+  border-color: #2c5f8a;
+  background: #eef4f9;
+}
+
+.bar-cell .roman {
+  color: #888;
+  font-size: 0.7rem;
+}
+
+.dash-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: 12px;
+  margin-bottom: 20px;
+}
+
+.dash-card {
+  padding: 12px;
+  background: #fff;
+  border: 1px solid #e2e0da;
+  border-radius: 8px;
+}
+
+.dash-card h3 {
+  margin: 0 0 6px;
+  font-size: 0.9rem;
+  color: #555;
+}
+
+.dash-big {
+  font-size: 1.8rem;
+  font-weight: 700;
+}
+
 .m3-answers {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(110px, 1fr));

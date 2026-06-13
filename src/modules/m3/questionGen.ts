@@ -31,17 +31,22 @@ export function pickWeighted<T>(items: WeightedItem<T>[], roll: number): T {
 }
 
 /**
- * 出題：與 M1 進度連動——彈過的屬性權重 = 1 + 練習次數（PLAN.md M3）。
+ * 出題：與 M1 進度連動——彈過的屬性權重 = 1 + 練習次數（PLAN.md M3）；
+ * SRS 到期的屬性再加權 +10（優先複習）。
  * rng 注入以利測試（依序消耗：屬性、根音）。
  */
 export function buildQuestion(
   grid: HeatmapGrid,
   rng: () => number,
+  dueQualities?: ReadonlySet<QualityId>,
 ): M3Question {
   const quality = pickWeighted(
     QUALITY_IDS.map((id) => ({
       value: id,
-      weight: 1 + (grid[id]?.reduce((sum, count) => sum + count, 0) ?? 0),
+      weight:
+        1 +
+        (grid[id]?.reduce((sum, count) => sum + count, 0) ?? 0) +
+        (dueQualities?.has(id) ? 10 : 0),
     })),
     rng(),
   )

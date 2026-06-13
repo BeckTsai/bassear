@@ -1,6 +1,7 @@
 import Dexie, { type Table } from 'dexie'
 import type { QualityId } from '../core/qualities'
 import type { Progression } from '../core/generator'
+import type { SrsItem } from '../core/srs'
 
 /** M1 練習完成紀錄（一筆＝一個根音 × 屬性組合練過一次） */
 export interface PracticeLogEntry {
@@ -13,16 +14,17 @@ export interface PracticeLogEntry {
   progression: Progression
 }
 
-/** 作答紀錄（PLAN.md §6 Attempt；P2 起 M3 使用） */
+/** 作答紀錄（PLAN.md §6 Attempt） */
 export interface AttemptEntry {
   id?: number
   ts: number
-  module: 'M3'
-  /** 題目屬性 */
-  quality: QualityId
+  module: 'M2' | 'M3' | 'M4' | 'M5' | 'M6'
+  /** 題目內容（M3 為屬性、M2 為級數、M4 為目標音…） */
+  quality: QualityId | null
   rootPc: number
-  /** 作答屬性 */
-  answer: QualityId
+  answer: string
+  /** 預期答案（顯示用） */
+  expected: string
   correct: boolean
   responseMs: number
 }
@@ -30,6 +32,7 @@ export interface AttemptEntry {
 class BassEarDb extends Dexie {
   practiceLog!: Table<PracticeLogEntry, number>
   attempts!: Table<AttemptEntry, number>
+  srs!: Table<SrsItem, string>
 
   constructor() {
     super('bassear')
@@ -39,6 +42,11 @@ class BassEarDb extends Dexie {
     this.version(2).stores({
       practiceLog: '++id, ts, quality, [quality+rootPc]',
       attempts: '++id, ts, module, quality',
+    })
+    this.version(3).stores({
+      practiceLog: '++id, ts, quality, [quality+rootPc]',
+      attempts: '++id, ts, module, quality',
+      srs: 'itemKey',
     })
   }
 }
@@ -60,6 +68,20 @@ export async function logAttempt(
   entry: Omit<AttemptEntry, 'id' | 'ts'>,
 ): Promise<void> {
   await db.attempts.add({ ...entry, ts: Date.now() })
+}
+
+export async function getAllAttempts(): Promise<AttemptEntry[]> {
+  return db.attempts.toArray()
+}
+
+/** 讀全部 SRS 項目為 Map（量小，整批載入即可） */
+export async function getSrsMap(): Promise<Map<string, SrsItem>> {
+  const items = await db.srs.toArray()
+  return new Map(items.map((item) => [item.itemKey, item]))
+}
+
+export async function putSrsItem(item: SrsItem): Promise<void> {
+  await db.srs.put(item)
 }
 
 /** 匯出全部練習與作答紀錄為 JSON 檔下載 */
