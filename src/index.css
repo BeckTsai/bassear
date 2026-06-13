@@ -36,6 +36,12 @@ header h1 {
   margin: 8px 0 16px;
 }
 
+.view-loading {
+  padding: 40px 0;
+  text-align: center;
+  color: #888;
+}
+
 .tabs .tab {
   background: #eceae4;
   color: #444;
