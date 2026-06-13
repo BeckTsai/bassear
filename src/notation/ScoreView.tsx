@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { memo, useEffect, useRef } from 'react'
 import type * as VexType from 'vexflow'
 import type { PatternNote } from '../core/patterns'
 import {
@@ -62,7 +62,13 @@ function loadVex(): Promise<VexModule> {
   return vexPromise
 }
 
-function SegmentScore({
+/**
+ * 單段譜面。以 memo 包裹：播放時 currentIndex 變動會讓 ScoreView 重渲染，
+ * 但僅「離開／進入高亮」兩段的 active 真的改變，其餘段落因 props 不變被跳過。
+ * segment 與 tuning 在 parent（M1Practice）皆為穩定參考（useMemo／模組常數），
+ * 故預設淺比較即可正確生效。
+ */
+const SegmentScore = memo(function SegmentScore({
   segment,
   tuning,
   active,
@@ -98,7 +104,7 @@ function SegmentScore({
       className={active ? 'score-segment active' : 'score-segment'}
     />
   )
-}
+})
 
 interface Measure {
   notes: PatternNote[]
