@@ -45,6 +45,17 @@ export default defineConfig({
     }),
   ],
   base: './',
+  build: {
+    rollupOptions: {
+      output: {
+        // React 執行庫拆為獨立 vendor chunk：app 程式碼更新時不致使其失效，
+        // 回訪可直接命中瀏覽器快取。
+        manualChunks: {
+          'react-vendor': ['react', 'react-dom', 'react-dom/client'],
+        },
+      },
+    },
+  },
   test: {
     environment: 'node',
     include: ['src/**/*.test.{ts,tsx}'],
