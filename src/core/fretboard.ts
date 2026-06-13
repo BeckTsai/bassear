@@ -8,12 +8,12 @@ export interface Tuning {
 
 export const TUNING_5: Tuning = {
   name: '5 弦 BEADG',
-  openMidis: [23, 28, 33, 38, 43],
+  openMidis: [35, 40, 45, 50, 55],
 }
 
 export const TUNING_4: Tuning = {
   name: '4 弦 EADG',
-  openMidis: [28, 33, 38, 43],
+  openMidis: [40, 45, 50, 55],
 }
 
 export const MAX_FRET = 24

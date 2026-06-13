@@ -36,7 +36,7 @@ export interface ExerciseSegment {
 
 /** 該 pitch class 在 5 弦音域（B0 起）的最低根音 MIDI */
 export function lowestRootMidi(pc: number): number {
-  return 23 + mod12(pc - 11)
+  return 35 + mod12(pc - 11)
 }
 
 /**

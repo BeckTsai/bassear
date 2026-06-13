@@ -12,17 +12,17 @@ const baseExercise: Exercise = {
   positionWindow: { lowFret: 0, span: 4 },
 }
 
-describe('lowestRootMidi（B0 起的最低可用根音）', () => {
-  test('C → MIDI 24（C1）', () => {
-    expect(lowestRootMidi(0)).toBe(24)
+describe('lowestRootMidi（B1 起的最低可用根音）', () => {
+  test('C → MIDI 36（C2）', () => {
+    expect(lowestRootMidi(0)).toBe(36)
   })
 
-  test('B → MIDI 23（B0，5 弦空弦）', () => {
-    expect(lowestRootMidi(11)).toBe(23)
+  test('B → MIDI 35（B1，5 弦空弦）', () => {
+    expect(lowestRootMidi(11)).toBe(35)
   })
 
-  test('B♭ → MIDI 34（B♭1）', () => {
-    expect(lowestRootMidi(10)).toBe(34)
+  test('B♭ → MIDI 46（B♭2）', () => {
+    expect(lowestRootMidi(10)).toBe(46)
   })
 })
 
@@ -70,6 +70,6 @@ describe('generateSegments', () => {
     })
     // 框架根音 = lowestRootMidi + 12，下行 R753 最低音不低於 B0（23）
     const midis = segments[0].notes.map((n) => n.midi)
-    expect(Math.min(...midis)).toBeGreaterThanOrEqual(23)
+    expect(Math.min(...midis)).toBeGreaterThanOrEqual(35)
   })
 })

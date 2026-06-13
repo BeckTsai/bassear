@@ -65,7 +65,7 @@ export function M1Practice() {
   const [rootPc, setRootPc] = useState(0)
   const [patternId, setPatternId] = useState('adj-asc-R')
   const [progression, setProgression] = useState<Progression>('single')
-  const [lowFret, setLowFret] = useState(0)
+  const [lowFret, setLowFret] = useState(-1)
   const [span, setSpan] = useState(5)
   const [strings, setStrings] = useState<5 | 4>(5)
   const [practicalSpelling, setPracticalSpelling] = useState(false)

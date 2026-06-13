@@ -7,17 +7,17 @@ import {
 } from './fretboard'
 
 describe('調弦定義', () => {
-  test('5 弦 BEADG：B0 E1 A1 D2 G2', () => {
-    expect(TUNING_5.openMidis).toEqual([23, 28, 33, 38, 43])
+  test('5 弦 BEADG：B1 E2 A2 D3 G3', () => {
+    expect(TUNING_5.openMidis).toEqual([35, 40, 45, 50, 55])
   })
 
-  test('4 弦 EADG', () => {
-    expect(TUNING_4.openMidis).toEqual([28, 33, 38, 43])
+  test('4 弦 EADG：E2 A2 D3 G3', () => {
+    expect(TUNING_4.openMidis).toEqual([40, 45, 50, 55])
   })
 })
 
 describe('openStringAlternative（空弦音的同音替代位置）', () => {
-  test('G 弦空弦 → D 弦第 5 格（同為 G2）', () => {
+  test('G 弦空弦 → D 弦第 5 格（同為 G3）', () => {
     expect(openStringAlternative({ string: 4, fret: 0 }, TUNING_5)).toEqual({
       string: 3,
       fret: 5,
@@ -42,8 +42,8 @@ describe('openStringAlternative（空弦音的同音替代位置）', () => {
 })
 
 describe('solveFingering（把位窗內解運指）', () => {
-  test('B0 → 5 弦空弦（string 0, fret 0）', () => {
-    const result = solveFingering([23], TUNING_5, { lowFret: 0, span: 4 })
+  test('B1 → 5 弦空弦（string 0, fret 0）', () => {
+    const result = solveFingering([35], TUNING_5, { lowFret: 0, span: 4 })
     expect(result).toEqual([{ string: 0, fret: 0 }])
   })
 
@@ -67,23 +67,23 @@ describe('solveFingering（把位窗內解運指）', () => {
   })
 
   test('同一組音在不同把位窗解出不同位置（同一練習換把位）', () => {
-    const low = solveFingering([36, 40, 43, 47], TUNING_5, {
+    const low = solveFingering([48, 52, 55, 59], TUNING_5, {
       lowFret: 1,
       span: 4,
     })
-    const high = solveFingering([36, 40, 43, 47], TUNING_5, {
+    const high = solveFingering([48, 52, 55, 59], TUNING_5, {
       lowFret: 12,
       span: 4,
     })
     expect(low).not.toBeNull()
     expect(high).not.toBeNull()
     expect(high).not.toEqual(low)
-    // 高把位：C2 = B 弦 13 格
+    // 高把位：C3 = B 弦 13 格
     expect(high![0]).toEqual({ string: 0, fret: 13 })
   })
 
-  test('窗內無解時回傳 null（C1 只在 B 弦 1 格，5–8 格窗解不出）', () => {
-    expect(solveFingering([24], TUNING_5, { lowFret: 5, span: 4 })).toBeNull()
+  test('窗內無解時回傳 null（C2 只在 B 弦 1 格，5–8 格窗解不出）', () => {
+    expect(solveFingering([36], TUNING_5, { lowFret: 5, span: 4 })).toBeNull()
   })
 
   test('4 弦模式彈不到 B0 → null', () => {
@@ -97,12 +97,12 @@ describe('solveFingering（把位窗內解運指）', () => {
   })
 
   test('偏好移動最小的解：相鄰音落在相近把位', () => {
-    const result = solveFingering([33, 38, 43], TUNING_5, {
+    const result = solveFingering([45, 50, 55], TUNING_5, {
       lowFret: 0,
       span: 5,
     })
     expect(result).not.toBeNull()
-    // A1 D2 G2 最省力的解是三條空弦
+    // A2 D3 G3 最省力的解是三條空弦
     expect(result).toEqual([
       { string: 2, fret: 0 },
       { string: 3, fret: 0 },
@@ -112,7 +112,7 @@ describe('solveFingering（把位窗內解運指）', () => {
 
   test('超出指板（24 格以上）→ null', () => {
     expect(
-      solveFingering([68], TUNING_5, { lowFret: 20, span: 6 }),
+      solveFingering([80], TUNING_5, { lowFret: 0, span: 25 }),
     ).toBeNull()
   })
 })
